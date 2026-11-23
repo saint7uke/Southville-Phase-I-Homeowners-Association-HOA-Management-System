@@ -13,7 +13,7 @@ test('empty receipt history guides creation and reviews the exact single-slip up
     await expect(page).toHaveURL(/\/admin\/?$/, { timeout: 60_000 });
     const certificateList = await page.goto('/admin/certificates');
     expect(certificateList.status()).toBe(200);
-    await page.getByRole('button', { name: 'Monthly receipts', exact: true }).click();
+    await page.getByRole('button', { name: 'Monthly Dues Receipt', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Saved monthly dues receipts', exact: true });
     await expect(dialog).toContainText('No generated receipts yet', { timeout: 60_000 });
     await expect(dialog).toContainText('Recording a payment does not automatically create a Resibo Butaw PDF.');

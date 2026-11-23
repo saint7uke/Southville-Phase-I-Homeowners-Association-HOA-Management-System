@@ -27,7 +27,7 @@ final class InstallmentActions
     {
         return [
             Action::make('recordAdditionalPayment')->label(__('Record additional payment'))->icon('heroicon-o-plus-circle')->modal()
-                ->tooltip(__('Record additional payment'))->button()->modalSubmitActionLabel(__('Record payment'))
+                ->tooltip(__('Record additional payment'))->iconButton()->modalSubmitActionLabel(__('Record payment'))
                 ->visible(fn (Payment $record): bool => self::canRecord($record))
                 ->modalContent(fn (Payment $record) => view('filament.payments.installment-summary', ['obligation' => $record->duesObligation()->with('homeowner.user', 'duesSetting', 'payments')->first()]))
                 ->fillForm(fn (Payment $record): array => ['payer_homeowner_id' => PaymentPayerSelect::defaultPayer(PaymentPayerSelect::findObligation($record->dues_obligation_id)),
@@ -61,7 +61,7 @@ final class InstallmentActions
                     }
                     ActionFeedback::success('Additional Payment Recorded Successfully!');
                 }),
-            Action::make('installmentHistory')->label(__('Payment history'))->icon('heroicon-o-clock')->tooltip(__('Payment history'))->button()->modal()
+            Action::make('installmentHistory')->label(__('Payment history'))->icon('heroicon-o-clock')->tooltip(__('Payment history'))->iconButton()->modal()
                 ->visible(fn (Payment $record): bool => $record->dues_obligation_id !== null && self::allows('view', $record))
                 ->modalContent(function (Payment $record) {
                     Gate::forUser(app(AuthenticatedActor::class)->user())->authorize('view', $record);

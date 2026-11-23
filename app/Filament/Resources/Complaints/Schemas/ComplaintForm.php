@@ -34,14 +34,14 @@ final class ComplaintForm
                 ->preload()
                 ->disabled(fn (string $operation): bool => $operation === 'edit' && self::isStaff())
                 ->required(),
-            TextInput::make('subject')->maxLength(160)->disabled(fn (string $operation): bool => $operation === 'edit' && self::isStaff())->required(),
+            TextInput::make('subject')->maxLength(fn (?Complaint $record): int => max(255, mb_strlen((string) $record?->subject)))->disabled(fn (string $operation): bool => $operation === 'edit' && self::isStaff())->required(),
             Select::make('category')->options(array_combine(ComplaintSubmissionValidator::CATEGORIES, ComplaintSubmissionValidator::CATEGORIES))->disabled(fn (string $operation): bool => $operation === 'edit' && self::isStaff())->required()->live()->afterStateUpdated(fn (Set $set) => $set('category_other', null)),
             TextInput::make('category_other')->label(__('Please Specify'))->maxLength(160)
                 ->visible(fn (Get $get): bool => $get('category') === 'Others')
                 ->required(fn (Get $get, string $operation): bool => $get('category') === 'Others' && $operation !== 'view' && ! ($operation === 'edit' && self::isStaff()))
                 ->disabled(fn (string $operation): bool => $operation === 'edit' && self::isStaff())->dehydrateStateUsing(fn ($state) => is_string($state) ? trim($state) : $state),
             Select::make('priority')->options(array_combine(ComplaintSubmissionValidator::PRIORITIES, ComplaintSubmissionValidator::PRIORITIES))->default('Medium')->required(),
-            Textarea::make('description')->rows(6)->minLength(20)->maxLength(5000)->disabled(fn (string $operation): bool => $operation === 'edit' && self::isStaff())->required()->columnSpanFull(),
+            Textarea::make('description')->rows(6)->minLength(20)->maxLength(fn (?Complaint $record): int => max(255, mb_strlen((string) $record?->description)))->disabled(fn (string $operation): bool => $operation === 'edit' && self::isStaff())->required()->columnSpanFull(),
             FileUpload::make('attachments')
                 ->label(__('Supporting attachments'))
                 ->helperText(__('Upload up to 3 PDF, image, or Word files; 5 MB each.'))

@@ -80,6 +80,7 @@ final class HouseholdDirectory
                 $current->update(['current_homeowner_id' => null, 'ended_at' => now(),
                     'residency_status' => ! PropertyIdentity::same($old, $resident) ? 'Moved' : $current->residency_status]);
                 $old->update(['needs_review' => true]);
+                $old->forceFill(['roster_reviewed_by' => null, 'roster_reviewed_at' => null])->save();
                 $current = null;
             }
             if ($this->reviewReason($resident) !== null) {
@@ -90,7 +91,11 @@ final class HouseholdDirectory
                 return;
             }
             if ($current) {
+                $nameChanged = $current->full_name !== $resident->user->full_name;
                 $current->update(['full_name' => $resident->user->full_name]);
+                if ($nameChanged) {
+                    $old->forceFill(['roster_reviewed_by' => null, 'roster_reviewed_at' => null])->save();
+                }
                 if ($old->registered_homeowner_id === null) {
                     $old->update(['registered_homeowner_id' => app(PropertyDuesAccounts::class)->primaryForAddress(PropertyIdentity::key($resident))?->id]);
                 }
@@ -113,6 +118,7 @@ final class HouseholdDirectory
                 'household_id' => $household->id, 'homeowner_id' => $resident->id, 'current_homeowner_id' => $resident->id,
                 'full_name' => $resident->user->full_name, 'relationship' => 'Other', 'residency_status' => 'Resident',
             ]);
+            $household->forceFill(['roster_reviewed_by' => null, 'roster_reviewed_at' => null])->save();
         }, 3);
     }
 }

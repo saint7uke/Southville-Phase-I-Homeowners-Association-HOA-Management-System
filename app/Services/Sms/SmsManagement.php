@@ -27,7 +27,7 @@ final class SmsManagement
     {
         $this->authorize($actor);
         $rules = [];
-        foreach (['enabled', 'approval_enabled', 'due_enabled', 'overdue_enabled', 'payment_enabled', 'complaint_enabled', 'announcement_enabled', 'incoming_enabled'] as $key) {
+        foreach (['enabled', 'approval_enabled', 'due_enabled', 'overdue_enabled', 'payment_enabled', 'complaint_enabled', 'announcement_enabled', 'certificate_enabled', 'incoming_enabled'] as $key) {
             $rules['sms_'.$key] = ['required', 'boolean'];
         }
         $rules += ['sms_due_days' => ['required', 'integer', 'between:0,31'], 'sms_overdue_days' => ['required', 'integer', 'between:0,365'], 'sms_daily_segments' => ['required', 'integer', 'between:1,10000']];

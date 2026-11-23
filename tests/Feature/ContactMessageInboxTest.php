@@ -39,16 +39,12 @@ final class ContactMessageInboxTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
-    public function test_public_submission_returns_an_opaque_unique_reference(): void
+    public function test_anonymous_public_submission_is_rejected(): void
     {
         $payload = ['name' => 'Public Sender', 'email' => 'sender@example.test', 'subject' => 'Office hours', 'message' => 'When is the office open?', 'website' => ''];
 
-        $first = $this->postJson('/api/contact', $payload)->assertCreated()->json('data.reference');
-        $second = $this->postJson('/api/contact', [...$payload, 'subject' => 'Second inquiry'])->assertCreated()->json('data.reference');
-
-        $this->assertMatchesRegularExpression('/^INQ-[A-Z0-9]{12}$/', $first);
-        $this->assertNotSame($first, $second);
-        $this->assertDatabaseHas('contact_messages', ['reference' => $first, 'status' => 'New']);
+        $this->postJson('/api/contact', $payload)->assertForbidden();
+        $this->assertDatabaseCount('contact_messages', 0);
     }
 
     public function test_detail_sections_span_the_full_parent_grid(): void
@@ -149,7 +145,7 @@ final class ContactMessageInboxTest extends TestCase
         Livewire::test(EditContactMessage::class, ['record' => $closed->getRouteKey()])
             ->assertActionHidden('sendReply')
             ->assertActionHidden('reopen')
-            ->assertSee(__('Restore'));
+            ->assertDontSee(__('Restore'));
     }
 
     public function test_staff_can_follow_the_workflow_but_cannot_change_a_closed_inquiry(): void

@@ -38,7 +38,7 @@ class DuesSettingForm
                     ->disabled(fn (?DuesSetting $record): bool => $record?->obligations()->exists() ?? false)->dehydrated()->required(),
                 DatePicker::make('ends_on')->label(__('Effective until'))->native(false)->afterOrEqual('starts_on')
                     ->disabled(fn (?DuesSetting $record): bool => $record?->obligations()->exists() ?? false)->dehydrated(),
-                Textarea::make('description')->maxLength(2000)->columnSpanFull(),
+                Textarea::make('description')->maxLength(fn (?DuesSetting $record): int => max(255, mb_strlen((string) $record?->description)))->columnSpanFull(),
                 Toggle::make('is_active')
                     ->default(true)
                     ->disabled(fn (?DuesSetting $record): bool => $record?->obligations()->exists() ?? false)->dehydrated()

@@ -31,7 +31,7 @@
             <p class="hoa-eyebrow"><span></span><span data-i18n="Application status">{{ __('Application status') }}</span></p>
             <h1 id="submitted-title" tabindex="-1" data-i18n="{{ $statusTitle }}">{{ __($statusTitle) }}</h1>
             <p class="hoa-auth-lead" data-i18n="{{ $statusLead }}">{{ __($statusLead) }}</p>
-            <div class="hoa-status-pill hoa-status-pill-{{ $status }}" role="status"><span aria-hidden="true"></span><span data-i18n="{{ $statusLabel }}">{{ __($statusLabel) }}</span></div>
+            <div class="hoa-status-pill {{ \App\Support\StatusColor::cssClass($status) }}" role="status"><span aria-hidden="true"></span><span data-i18n="{{ $statusLabel }}">{{ __($statusLabel) }}</span></div>
 
             @if($registeredEmail)
                 <p class="hoa-hint"><span data-i18n="Application email:">{{ __('Application email:') }}</span> <strong>{{ $registeredEmail }}</strong></p>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Widgets;
 
 use App\Models\Payment;
+use App\Support\StatusColor;
 use Filament\Facades\Filament;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -23,7 +24,7 @@ final class RecentPayments extends TableWidget
         $columns = [
             TextColumn::make('homeowner.user.full_name')->label(__('Homeowner')),
             TextColumn::make('amount_paid')->money('PHP'),
-            TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge(),
+            TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge()->color(fn ($state): string => StatusColor::filament($state)),
             TextColumn::make('payment_date')->date(),
         ];
 

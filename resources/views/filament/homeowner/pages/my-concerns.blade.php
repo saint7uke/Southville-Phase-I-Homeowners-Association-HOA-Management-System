@@ -7,8 +7,7 @@
         @forelse ($concerns as $concern)
             <article wire:key="{{ $concern->kind }}-{{ $concern->id }}">
                 <div><strong>{{ $concern->subject }}</strong><p>{{ __($concern->kind) }} · {{ $concern->reference }}</p></div>
-                <div><span>{{ __($concern->status) }}</span><p>{{ \Illuminate\Support\Carbon::parse($concern->created_at)->format('M d, Y g:i A') }}</p></div>
-                <x-record-icon :label="__('View details')" label-key="View details" wire:click="mountAction('viewConcern', { concern: '{{ $concern->kind }}:{{ $concern->id }}' })" wire:loading.attr="disabled" wire:target="mountAction" />
+                <div><span class="hoa-status-chip {{ \App\Support\StatusColor::cssClass($concern->status) }}">{{ __($concern->status) }}</span><p>{{ \Illuminate\Support\Carbon::parse($concern->created_at)->format('M d, Y g:i A') }}</p></div>
             </article>
         @empty
             <p data-i18n="No concerns submitted yet.">{{ __('No concerns submitted yet.') }}</p>

@@ -191,7 +191,7 @@
                             
                             <div class="hoa-field">
                                 <label for="email"><span data-i18n="Email address">{{ __('Email address') }}</span> <span aria-hidden="true">*</span></label>
-                                <input id="email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email" aria-describedby="email-hint email-availability-message">
+                                <input id="email" name="email" type="email" value="{{ old('email') }}" required maxlength="255" autocomplete="email" aria-describedby="email-hint email-availability-message">
                                 <p id="email-hint" class="hoa-hint"><span data-i18n="Use an email address that has not been used for another HOA account.">{{ __('Use an email address that has not been used for another HOA account.') }}</span></p>
                                 <p id="email-availability-message" class="hoa-field-status" data-state="neutral" role="status" aria-live="polite" aria-atomic="true" hidden></p>
                                 @error('email')<p class="hoa-error-text">{{ $message }}</p>@enderror

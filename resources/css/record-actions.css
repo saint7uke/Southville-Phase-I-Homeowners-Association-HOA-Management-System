@@ -1,4 +1,4 @@
-/* Shared HOA action-button language: preserve visible labels and Filament behavior. */
+/* Shared icon-only record controls. Form submission controls remain labeled. */
 [data-hoa-record-action] {
     min-width: 44px !important;
     min-height: 44px !important;
@@ -12,7 +12,7 @@
     outline-offset: 3px;
 }
 .fi-btn[data-hoa-record-action] {
-    padding-inline: .85rem;
+    padding-inline: .65rem;
     box-shadow: none;
 }
 .fi-btn.fi-color-gray[data-hoa-record-action] {
@@ -53,9 +53,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: .5rem;
+    gap: 0;
     min-height: 44px;
-    padding: .6rem .85rem;
+    width: 44px;
+    padding: .6rem;
     border: 1px solid #cbd5e1;
     border-radius: .75rem;
     color: #075985;
@@ -72,6 +73,32 @@
 .hoa-record-icon:hover { border-color: #8fa3b7; background: #f1f7fb; }
 .hoa-record-icon:disabled { opacity: .5; cursor: not-allowed; }
 .hoa-record-icon:active { transform: translateY(1px); }
+.hoa-record-icon[data-hoa-record-tooltip]::after {
+    position: absolute;
+    z-index: 80;
+    inset-block-end: calc(100% + .4rem);
+    inset-inline-start: 50%;
+    max-width: min(18rem, 80vw);
+    padding: .35rem .55rem;
+    border-radius: .4rem;
+    background: #172b37;
+    color: #fff;
+    content: attr(data-hoa-record-tooltip);
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, .15rem);
+    transition: opacity .12s ease, transform .12s ease;
+}
+.hoa-record-icon[data-hoa-record-tooltip]:hover::after,
+.hoa-record-icon[data-hoa-record-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
 .dark .fi-btn.fi-color-gray[data-hoa-record-action],
 .dark .hoa-record-icon {
     border-color: #526575;
@@ -91,6 +118,30 @@
     font-weight: 600;
 }
 .hoa-record-file { display: inline-flex; align-items: center; gap: .5rem; max-width: 100%; overflow-wrap: anywhere; }
+
+.hoa-character-count {
+    display: block;
+    margin-top: .25rem;
+    color: #64748b;
+    font-size: .75rem;
+    line-height: 1.25rem;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+.dark .hoa-character-count { color: #cbd5e1; }
+
+.hoa-record-icon > span:not(.sr-only) { display: none; }
+.hoa-record-icon > .sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
 
 @media (max-width: 640px) {
     .fi-ta-actions { flex-wrap: wrap; gap: .4rem; }

@@ -1,3 +1,4 @@
+@import './status-colors.css';
 @import './workflow-revisions.css';
 @import './registration-scroll.css';
 
@@ -164,6 +165,10 @@
 .hoa-contact-details span { display: block; margin-bottom: .35rem; color: var(--hoa-blue-dark); font-size: .67rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .hoa-contact-details strong, .hoa-contact-details a { font-size: .9rem; font-weight: 700; }
 .hoa-contact-details p { margin-top: .2rem; color: var(--hoa-muted); font-size: .78rem; }
+.hoa-contact-map { min-width: 0; }
+.hoa-contact-map h3 { margin-bottom: .8rem; font-size: .9rem; }
+.hoa-contact-map iframe { display: block; width: 100%; min-height: 250px; aspect-ratio: 4 / 3; border: 1px solid var(--hoa-line); border-radius: 14px; background: #e9f0f2; }
+.hoa-contact-map > a { display: inline-flex; min-height: 44px; align-items: center; margin-top: .6rem; color: var(--hoa-blue-dark); font-size: .8rem; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
 .hoa-map-placeholder { position: relative; display: flex; min-height: 300px; align-items: center; justify-content: center; overflow: hidden; border-radius: 18px; background: radial-gradient(circle at 20% 35%, rgb(99 199 242 / .35), transparent 24%), linear-gradient(135deg, #dce9ed 0 47%, #c9dce3 47% 53%, #e9f0f2 53%); text-align: center; }
 .hoa-map-placeholder::after { position: absolute; inset: 12%; border: 1px dashed rgb(8 121 173 / .35); border-radius: 50%; content: ''; }
 .hoa-map-placeholder > div { display: flex; flex-direction: column; margin-top: 6.5rem; }

@@ -7,7 +7,7 @@
     <label>{{ __('Status') }}<select name="status"><option value="">{{ __('All statuses') }}</option>@foreach(['Pending','Under Review','Resolved','Rejected','New','In Progress','Awaiting Resident','Closed'] as $status)<option @selected(request('status') === $status)>{{ $status }}</option>@endforeach</select></label>
     <button class="button" type="submit">{{ __('Apply filters') }}</button>
 </form>
-<div class="hoa-concern-list">@foreach($concerns as $concern)<article><div><strong>{{ $concern->subject }}</strong><p>{{ __($concern->kind) }} · {{ $concern->reference }} · {{ __($concern->status) }}</p></div><x-record-icon :label="__('View details')" label-key="View details" :href="route('portal.concerns.index', ['concern' => $concern->kind.':'.$concern->id])" /></article>@endforeach</div>
+<div class="hoa-concern-list">@foreach($concerns as $concern)<article><div><strong>{{ $concern->subject }}</strong><p>{{ __($concern->kind) }} · {{ $concern->reference }} · <span class="status {{ \App\Support\StatusColor::cssClass($concern->status) }}">{{ __($concern->status) }}</span></p></div></article>@endforeach</div>
 {{ $concerns->withQueryString()->links() }}
 @if($detail)<article class="panel"><h2>{{ $detail->subject }}</h2><p class="hoa-concern-body">{{ $detail instanceof \App\Models\Complaint ? $detail->description : $detail->message }}</p>
     @if($detail instanceof \App\Models\Complaint)

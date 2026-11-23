@@ -1,0 +1,411 @@
+.hoa-rbi {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    color: var(--hoa-ink);
+}
+
+.hoa-rbi__intro {
+    margin: 0;
+    color: var(--hoa-muted);
+}
+
+.hoa-rbi__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    border-bottom: 1px solid var(--hoa-line);
+}
+
+.hoa-rbi__tab {
+    min-height: 2.75rem;
+    padding: .65rem .9rem;
+    border: 1px solid transparent;
+    border-radius: .65rem .65rem 0 0;
+    color: var(--hoa-muted);
+    font-weight: 650;
+}
+
+.hoa-rbi__tab[aria-selected='true'] {
+    border-color: var(--hoa-line);
+    border-bottom-color: var(--hoa-surface-soft);
+    margin-bottom: -1px;
+    background: var(--hoa-surface-raised);
+    color: var(--hoa-ink);
+}
+
+.hoa-rbi__tab:focus-visible,
+.hoa-rbi a:focus-visible,
+.hoa-rbi summary:focus-visible,
+.hoa-rbi input:focus-visible,
+.hoa-rbi select:focus-visible {
+    outline: 3px solid var(--hoa-focus);
+    outline-offset: 2px;
+}
+
+.hoa-rbi__panel {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.hoa-rbi__panel[hidden] {
+    display: none;
+}
+
+.hoa-rbi__notice,
+.hoa-rbi__toolbar,
+.hoa-rbi__report-controls,
+.hoa-rbi__report,
+.hoa-rbi__saved,
+.hoa-rbi__table {
+    min-width: 0;
+    border: 1px solid var(--hoa-line);
+    border-radius: .9rem;
+    background: var(--hoa-surface-raised);
+    color: var(--hoa-ink);
+    box-shadow: 0 8px 24px rgb(5 30 44 / .06);
+}
+
+.hoa-rbi__notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .35rem .6rem;
+    padding: .9rem 1rem;
+    color: var(--hoa-muted);
+    line-height: 1.55;
+}
+
+.hoa-rbi__notice strong {
+    color: var(--hoa-ink);
+}
+
+.hoa-rbi__table {
+    overflow: hidden;
+}
+
+.hoa-rbi__section-heading h2 {
+    margin: 0;
+    color: var(--hoa-ink);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.hoa-rbi__section-heading p {
+    margin: .35rem 0 0;
+    color: var(--hoa-muted);
+    line-height: 1.55;
+}
+
+.hoa-rbi__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .85rem;
+    padding: 1rem;
+}
+
+.hoa-rbi__report-controls {
+    padding: 1rem clamp(.85rem, 2vw, 1.25rem);
+}
+
+.hoa-rbi__report-controls h3 {
+    margin: 0 0 .75rem;
+    color: var(--hoa-ink);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.hoa-rbi__report-controls .hoa-rbi__toolbar {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.hoa-rbi__report-action {
+    display: grid;
+    gap: .35rem;
+    color: var(--hoa-ink);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.hoa-rbi__report-state {
+    padding: .8rem 1rem;
+    border: 1px solid #74b99a;
+    border-radius: .65rem;
+    background: #eaf7f0;
+    color: #155b3c;
+    line-height: 1.5;
+}
+
+.dark .hoa-rbi__report-state {
+    border-color: #34785a;
+    background: #123b2b;
+    color: #b8f1d0;
+}
+
+.hoa-rbi__toolbar label {
+    display: grid;
+    gap: .35rem;
+    color: var(--hoa-ink);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.hoa-rbi__toolbar select,
+.hoa-rbi__toolbar input {
+    min-height: 2.75rem;
+    width: min(100%, 16rem);
+    border: 1px solid var(--hoa-line);
+    border-radius: .6rem;
+    background: var(--hoa-surface);
+    color: var(--hoa-ink);
+    padding: .55rem .7rem;
+}
+
+.hoa-rbi__report,
+.hoa-rbi__saved {
+    padding: clamp(.85rem, 2vw, 1.25rem);
+}
+
+.hoa-rbi__subheading {
+    margin: 0 0 .85rem;
+    color: var(--hoa-ink);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.hoa-rbi__age-section {
+    min-width: 0;
+    margin-block: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--hoa-line);
+    border-radius: .75rem;
+    background: var(--hoa-surface);
+}
+
+.hoa-rbi__summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+
+.hoa-rbi__metric {
+    display: grid;
+    gap: .35rem;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--hoa-line);
+    border-radius: .75rem;
+    background: var(--hoa-surface-muted);
+    color: var(--hoa-muted);
+}
+
+.hoa-rbi__metric strong {
+    color: var(--hoa-ink);
+    font-size: clamp(1.35rem, 3vw, 1.75rem);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.hoa-rbi__metric--review {
+    border-color: #d89a35;
+    background: #fff8e8;
+    color: #704900;
+}
+
+.hoa-rbi__metric--review strong {
+    color: #704900;
+    font-size: 1.05rem;
+}
+
+.dark .hoa-rbi__metric--review {
+    border-color: #9b762e;
+    background: #382d17;
+    color: #f0d18a;
+}
+
+.dark .hoa-rbi__metric--review strong {
+    color: #f0d18a;
+}
+
+.hoa-rbi__details {
+    margin-top: .65rem;
+    border: 1px solid var(--hoa-line);
+    border-radius: .7rem;
+    background: var(--hoa-surface);
+    color: var(--hoa-ink);
+}
+
+.hoa-rbi__details summary {
+    cursor: pointer;
+    padding: .85rem 1rem;
+    font-weight: 650;
+}
+
+.hoa-rbi__details[open] summary {
+    border-bottom: 1px solid var(--hoa-line);
+    background: var(--hoa-surface-muted);
+}
+
+.hoa-rbi__table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+}
+
+.hoa-rbi__data-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: var(--hoa-ink);
+    font-size: .875rem;
+}
+
+.hoa-rbi__data-table th,
+.hoa-rbi__data-table td {
+    padding: .7rem .8rem;
+    border-bottom: 1px solid var(--hoa-line);
+    text-align: start;
+    vertical-align: top;
+}
+
+.hoa-rbi__data-table thead th {
+    background: var(--hoa-surface-muted);
+    color: var(--hoa-ink);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.hoa-rbi__data-table tbody th {
+    font-weight: 600;
+}
+
+.hoa-rbi__data-table tbody tr:last-child > * {
+    border-bottom: 0;
+}
+
+.hoa-rbi__data-table tbody tr:hover {
+    background: var(--hoa-surface-soft);
+}
+
+.hoa-rbi__data-table--numeric thead th:not(:first-child),
+.hoa-rbi__data-table--numeric tbody td:not(:first-child) {
+    text-align: end;
+}
+
+.hoa-rbi__data-table a {
+    color: var(--hoa-blue-dark);
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.dark .hoa-rbi__data-table a {
+    color: #8edbfa;
+}
+
+.hoa-rbi__classification-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1rem;
+    padding: 1rem;
+}
+
+.hoa-rbi__classification-grid h4 {
+    margin: 0 0 .5rem;
+    color: var(--hoa-ink);
+    font-weight: 700;
+}
+
+.hoa-rbi__totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: .45rem;
+    margin: 0;
+    padding: 1rem;
+}
+
+.hoa-rbi__totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+    min-width: 0;
+    padding: .65rem .75rem;
+    border: 1px solid var(--hoa-line);
+    border-radius: .55rem;
+    background: var(--hoa-surface-muted);
+}
+
+.hoa-rbi__totals dt {
+    color: var(--hoa-ink);
+    overflow-wrap: anywhere;
+}
+
+.hoa-rbi__totals dd {
+    flex: 0 0 auto;
+    margin: 0;
+    color: var(--hoa-ink);
+    font-weight: 700;
+}
+
+.hoa-rbi__totals--gaps > div {
+    border-color: #e3c16f;
+    background: #fff8e8;
+}
+
+.dark .hoa-rbi__totals--gaps > div {
+    border-color: #80652a;
+    background: #382d17;
+}
+
+.hoa-rbi__totals--occupations > p,
+.hoa-rbi__empty {
+    padding: 1rem;
+    color: var(--hoa-muted);
+}
+
+.hoa-rbi__snapshot-note {
+    margin: 1rem 0 0;
+    color: var(--hoa-muted);
+    font-size: .8rem;
+    line-height: 1.55;
+}
+
+.hoa-rbi__save-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+    margin-top: 1rem;
+}
+
+.hoa-rbi__save-row > span {
+    color: #805500;
+    font-size: .875rem;
+}
+
+.dark .hoa-rbi__save-row > span {
+    color: #f0d18a;
+}
+
+@media (max-width: 640px) {
+    .hoa-rbi__tab {
+        flex: 1 1 10rem;
+        text-align: center;
+    }
+
+    .hoa-rbi__toolbar > label,
+    .hoa-rbi__toolbar select,
+    .hoa-rbi__toolbar input {
+        width: 100%;
+    }
+
+    .hoa-rbi__data-table {
+        min-width: 36rem;
+    }
+}

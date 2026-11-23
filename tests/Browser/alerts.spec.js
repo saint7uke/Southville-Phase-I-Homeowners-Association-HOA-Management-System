@@ -37,15 +37,10 @@ test('actual mounted archive action cancels without mutation and confirms only o
     expect(errors).toEqual([]);
 });
 
-test('restore has a clickable confirmation and one backend result modal', async ({ page }) => {
+test('archived inquiry offers no removed Restore control', async ({ page }) => {
     await page.goto('/admin/contact-messages/1/edit');
-    await page.getByRole('button', { name: 'Record actions', exact: true }).click();
-    await page.getByRole('button', { name: 'Restore', exact: true }).click();
-    const modal = page.locator('.swal2-popup');
-    await expect(modal).toBeVisible();
-    await modal.getByRole('button', { name: 'Yes, Restore', exact: true }).click();
-    await expect(modal).toContainText('Contact Inquiry Restored Successfully!');
-    await modal.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Record actions', exact: true })).toHaveCount(0);
     await page.reload();
     await expect(page.locator('.swal2-popup')).toHaveCount(0);
 });

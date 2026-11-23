@@ -25,8 +25,8 @@ final class CreateResidentInquiry
             $actor = User::lockForUpdate()->findOrFail($actor->id);
             abort_unless(self::eligible($actor), 403);
             $validated = Validator::make($data, [
-                'subject' => ['required', 'string', 'max:160'],
-                'message' => ['required', 'string', 'max:5000', 'not_regex:/\A\s*\z/u'],
+                'subject' => ['required', 'string', 'max:255'],
+                'message' => ['required', 'string', 'max:255', 'not_regex:/\A\s*\z/u'],
             ])->validate();
 
             return ContactMessage::create([

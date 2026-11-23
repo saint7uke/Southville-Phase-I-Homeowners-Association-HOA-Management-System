@@ -8,6 +8,19 @@ export const errorMessages = {
     429: 'Too many requests. Please wait before trying again.',
 };
 
+export function feedbackTarget(feedback, visibleDialog) {
+    // A successful action usually unmounts its Filament form. Never attach its
+    // result to that disappearing node. Errors keep the form's focus trap.
+    return feedback.level === 'success' ? undefined : visibleDialog;
+}
+
+export async function acknowledgeNotification(remove) {
+    // UI-only dismissal can be cancelled when its page/component disappears.
+    // Never retry it, and never use this wrapper for a business action.
+    try { await remove(); return true; }
+    catch { return false; }
+}
+
 export function requestFeedback(error = {}) {
     const status = Number(error.response?.status ?? error.status ?? 0);
     const errors = error.response?.data?.errors ?? error.errors;

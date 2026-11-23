@@ -40,6 +40,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Mockery;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -219,9 +220,15 @@ final class ButawReceiptTest extends TestCase
     public function test_receipt_history_shows_setup_guidance_when_the_schema_is_incomplete(): void
     {
         if (config('database.default') !== 'sqlite') {
-            $this->markTestSkipped('Transactional missing-table simulation is SQLite-only; do not commit DDL inside a MySQL fixture transaction.');
+            // MySQL DDL implicitly commits the fixture transaction. Simulate
+            // the schema probe instead; SQLite still exercises a real drop.
+            $schema = Schema::getFacadeRoot();
+            $probe = Mockery::mock($schema);
+            $probe->shouldReceive('hasTable')->andReturnUsing(fn (string $table): bool => $table !== 'payment_document_previews' && $schema->hasTable($table));
+            Schema::swap($probe);
+        } else {
+            Schema::drop('payment_document_previews');
         }
-        Schema::drop('payment_document_previews');
         $this->actingAs($this->admin, 'admin');
         Filament::setCurrentPanel('admin');
         Livewire::test(ListCertificates::class)->mountAction('findPaymentReceipt')

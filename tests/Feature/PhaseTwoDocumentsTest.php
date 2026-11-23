@@ -70,7 +70,9 @@ final class PhaseTwoDocumentsTest extends TestCase
             }
         }
         $request = app(CreateServiceRequest::class)->handle($owner, ['request_type' => 'Certificate of Cohabitation', 'subject' => 'Request', 'details' => 'Request details', 'cohabitant_one' => 'Juan Dela Cruz', 'cohabitant_two' => 'Maria Dela Cruz'], [], $resident);
-        $this->assertSame('Test Street', $request->address_snapshot['street']);
+        $this->assertArrayNotHasKey('street', $request->address_snapshot);
+        $this->assertSame('1', $request->address_snapshot['block']);
+        $this->assertSame('2', $request->address_snapshot['lot']);
         $this->assertFalse($request->grandfathered);
     }
 
@@ -96,8 +98,10 @@ final class PhaseTwoDocumentsTest extends TestCase
         $this->assertSame($template->id, $certificate->certificate_template_id);
         $this->assertSame('SYNTHETIC COHABITATION OFFICER', $certificate->document_snapshot['signatory_name']);
         $this->assertSame($payload['cohabitant_one'], $certificate->document_snapshot['cohabitation']['cohabitant_one']);
-        $owner->update(['street' => 'New Street']);
-        $this->assertSame('Test Street', $certificate->fresh()->document_snapshot['address']['street']);
+        $owner->update(['block' => '7', 'lot' => '8']);
+        $this->assertSame('1', $certificate->fresh()->document_snapshot['address']['block']);
+        $this->assertSame('2', $certificate->fresh()->document_snapshot['address']['lot']);
+        $this->assertArrayNotHasKey('street', $certificate->fresh()->document_snapshot['address']);
         Storage::disk('local')->assertExists($certificate->file_path);
         $this->expectException(ValidationException::class);
         $template->refresh()->update(['body' => 'Changed text']);
@@ -146,8 +150,11 @@ final class PhaseTwoDocumentsTest extends TestCase
         $stranger = User::factory()->create();
         $stranger->assignRole('homeowner');
         $this->actingAs($stranger, 'homeowner')->get(route('service-requests.draft', $request))->assertForbidden();
-        $this->actingAs($resident, 'homeowner')->get(route('service-requests.draft', $request))->assertOk()
-            ->assertViewIs('certificates.request-guidance')->assertSee('Your Cohabitation request is awaiting HOA review.');
+        $this->actingAs($resident, 'homeowner')->get(route('service-requests.draft', $request))->assertForbidden();
+        auth('homeowner')->logout();
+        $this->actingAs($admin, 'admin')->get(route('service-requests.draft', $request))->assertOk()
+            ->assertViewIs('certificates.request-guidance');
+        auth('admin')->logout();
         $resident->forceFill(['email_verified_at' => null])->save();
         $this->actingAs($resident, 'homeowner')->get(route('service-requests.draft', $request))->assertForbidden();
         $this->assertDatabaseCount('certificates', 0);

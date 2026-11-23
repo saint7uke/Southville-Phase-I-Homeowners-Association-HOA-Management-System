@@ -19,7 +19,7 @@ $_ENV['VIEW_COMPILED_PATH'] = $_SERVER['VIEW_COMPILED_PATH'] = $runtime.'/framew
 
 // cli-server may reset the startup timeout between Windows requests. This is
 // confined to the guarded disposable payment harness, never public/index.php.
-if (getenv('HOA_PAYMENT_BROWSER') === 'true') {
+if (getenv('HOA_PAYMENT_BROWSER') === 'true' || getenv('HOA_RBI_BROWSER') === 'true') {
     set_time_limit(180);
 }
 

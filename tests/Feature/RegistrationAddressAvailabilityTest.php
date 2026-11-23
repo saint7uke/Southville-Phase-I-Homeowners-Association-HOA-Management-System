@@ -77,7 +77,8 @@ final class RegistrationAddressAvailabilityTest extends TestCase
     {
         $this->postJson(route('homeowner.register.address-availability'), [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['phase_suffix', 'street', 'block', 'lot', 'ownership_type']);
+            ->assertJsonValidationErrors(['phase_suffix', 'block', 'lot', 'ownership_type'])
+            ->assertJsonMissingValidationErrors('street');
 
         $middleware = Route::getRoutes()->getByName('homeowner.register.address-availability')->gatherMiddleware();
         $this->assertContains('throttle:30,1', $middleware);

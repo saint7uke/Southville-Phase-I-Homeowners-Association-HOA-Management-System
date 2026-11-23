@@ -1,6 +1,6 @@
 import Swal from 'sweetalert2/dist/sweetalert2.js';
 import { translate } from './translations';
-import { createFeedbackQueue, requestFeedback } from './alert-policy';
+import { createFeedbackQueue, requestFeedback, feedbackTarget, acknowledgeNotification } from './alert-policy';
 import '../css/alerts.css';
 
 const t = text => translate(String(text ?? ''), document.documentElement.lang);
@@ -37,10 +37,12 @@ function remember(id) {
 const enqueue = createFeedbackQueue(async feedback => {
     if (previouslyShown(feedback.id)) return false;
     if (confirmation) await confirmation;
-    // A form-based Filament dialog keeps its focus trap; render feedback inside it.
+    // Keep validation/error feedback inside the form's focus trap. Successful
+    // actions close that form, so their result must survive outside its DOM.
     const dialog = [...document.querySelectorAll('.fi-modal-window')].find(node => node.getClientRects().length);
+    const target = feedbackTarget(feedback, dialog);
     await Swal.fire({ ...defaults(),
-        ...(dialog ? { target: dialog, backdrop: true } : {}),
+        ...(target ? { target, backdrop: true } : {}),
         icon: ({ danger: 'error', warning: 'warning', success: 'success', error: 'error' })[feedback.level] ?? 'info',
         titleText: t(feedback.title ?? ''), text: messageText(feedback.message),
         confirmButtonText: t('OK'),
@@ -69,8 +71,8 @@ export function consumeFeedback(root = document) {
             fallback?.setAttribute('hidden', '');
             notify(data).then(() => {
                 const component = node.closest('[wire\\:id]');
-                if (node.dataset.hoaNotificationId && component && window.Livewire) {
-                    window.Livewire.find(component.getAttribute('wire:id'))?.removeNotification(node.dataset.hoaNotificationId);
+                if (node.dataset.hoaNotificationId && component?.isConnected && window.Livewire) {
+                    void acknowledgeNotification(() => window.Livewire.find(component.getAttribute('wire:id'))?.removeNotification(node.dataset.hoaNotificationId));
                 }
             });
         } catch { node.querySelector('[data-hoa-feedback-fallback]')?.removeAttribute('hidden'); }

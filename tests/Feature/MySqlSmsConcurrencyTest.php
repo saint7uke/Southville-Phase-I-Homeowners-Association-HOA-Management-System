@@ -23,7 +23,7 @@ final class MySqlSmsConcurrencyTest extends TestCase
     public function runDatabaseMigrations(): void
     {
         if (config('database.default') !== 'mysql' || ! str_starts_with((string) config('database.connections.mysql.database'), 'hoa_sms_tests_')) {
-            $this->markTestSkipped('Requires a separately configured disposable hoa_sms_tests_* MariaDB database.');
+            $this->markTestSkipped('Requires a separately configured disposable hoa_sms_tests_* MySQL database.');
         }
         // Legacy migrations cannot all be rolled back independently of their later FKs.
         // This guarded disposable schema is rebuilt rather than rolling back application migrations.

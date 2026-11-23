@@ -6,19 +6,16 @@ namespace App\Filament\Resources\Homeowners\Tables;
 
 use App\Actions\Users\ChangeAccountStatus;
 use App\Enums\UserAccountStatus;
-use App\Models\AuditLog;
 use App\Models\Homeowner;
 use App\Support\ActionFeedback;
 use App\Support\CurrentPropertyAddress;
+use App\Support\StatusColor;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\RestoreAction;
-use Filament\Actions\RestoreBulkAction;
-use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
@@ -30,7 +27,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class HomeownersTable
 {
@@ -51,7 +47,7 @@ final class HomeownersTable
                 ->badge()
                 ->color(fn (string $state): string => $state === 'Needs landlord review' ? 'warning' : ($state === 'Not applicable' ? 'gray' : 'success'))
                 ->toggleable(isToggledHiddenByDefault: true),
-            TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge(),
+            TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge()->color(fn ($state): string => StatusColor::filament($state)),
             TextColumn::make('residency_date')->date()->sortable()->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('user.contact_number')->label(__('Contact')),
         ])->defaultSort('created_at', 'desc')->filters([
@@ -71,7 +67,6 @@ final class HomeownersTable
                 ->when($data['to'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('residency_date', '<=', $date))),
             TrashedFilter::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
         ])->recordActions([
-            ViewAction::make()->button()->tooltip(__('View details')),
             EditAction::make()->button()->tooltip(__('Edit')),
             Action::make('approve')
                 ->label(__('Approve Registration'))
@@ -98,43 +93,21 @@ final class HomeownersTable
                     app(ChangeAccountStatus::class)->handle($record->user, UserAccountStatus::Inactive, Filament::auth()->user());
                     ActionFeedback::success('Homeowner Deactivated Successfully!');
                 }),
+            Action::make('activate')
+                ->label(__('Activate'))
+                ->icon('heroicon-o-check-circle')
+                ->color('success')
+                ->requiresConfirmation()
+                ->visible(fn (Homeowner $record): bool => Filament::getCurrentPanel()?->getId() === 'admin'
+                    && ! $record->trashed()
+                    && $record->user?->account_status === UserAccountStatus::Inactive->value)
+                ->action(function (Homeowner $record): void {
+                    app(ChangeAccountStatus::class)->handle($record->user, UserAccountStatus::Active, Filament::auth()->user());
+                    ActionFeedback::success('Homeowner Activated Successfully!');
+                }),
             DeleteAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
-            RestoreAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
         ])->toolbarActions([
             BulkActionGroup::make([
-                BulkAction::make('exportSelected')
-                    ->label(__('Export selected CSV'))
-                    ->action(function (Collection $records): StreamedResponse {
-                        $actor = Filament::auth()->user();
-                        abort_unless($actor !== null, 403);
-                        $records->each(fn (Homeowner $record) => Gate::forUser($actor)->authorize('view', $record));
-                        AuditLog::query()->create([
-                            'user_id' => Filament::auth()->id(),
-                            'panel' => 'admin',
-                            'action' => 'Homeowner.selected_exported',
-                            'new_values' => ['count' => $records->count(), 'ids' => $records->pluck('id')->values()->all()],
-                            'ip_address' => request()->ip(),
-                            'user_agent' => mb_substr((string) request()->userAgent(), 0, 500),
-                        ]);
-
-                        return response()->streamDownload(function () use ($records): void {
-                            $handle = fopen('php://output', 'wb');
-                            fputcsv($handle, ['Homeowner', 'Email', 'Contact', 'Address', 'Ownership', 'Move-in Date', 'Status']);
-                            $safe = static fn (mixed $value): string => preg_match('/^[=+\-@]/', (string) $value) ? "'".(string) $value : (string) $value;
-                            foreach ($records->load('user') as $record) {
-                                fputcsv($handle, array_map($safe, [
-                                    $record->user->full_name,
-                                    $record->user->email,
-                                    $record->user->contact_number,
-                                    $record->full_address,
-                                    $record->ownership_type,
-                                    $record->residency_date?->toDateString(),
-                                    $record->status,
-                                ]));
-                            }
-                            fclose($handle);
-                        }, 'homeowners-selected-'.today()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-                    }),
                 BulkAction::make('deactivateSelected')
                     ->label(__('Deactivate selected'))
                     ->requiresConfirmation()
@@ -153,7 +126,6 @@ final class HomeownersTable
                             ->body(__(':count accounts deactivated.', ['count' => $changed]))->send();
                     }),
                 DeleteBulkAction::make(),
-                RestoreBulkAction::make(),
             ])->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
         ]);
     }

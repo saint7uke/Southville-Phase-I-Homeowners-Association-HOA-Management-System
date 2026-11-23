@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Resources\AuditLogs\Tables;
 
 use App\Models\AuditLog;
-use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -33,10 +32,6 @@ final class AuditLogsTable
             TextColumn::make('ip_address')->label(__('IP address'))->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('user_agent')->label(__('User agent'))->limit(50)->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('old_values')->label(__('Old values'))->formatStateUsing(fn (?array $state): string => json_encode($state, JSON_UNESCAPED_SLASHES) ?: '—')->wrap()->toggleable(isToggledHiddenByDefault: true),
-            TextColumn::make('new_values')->label(__('New values'))->formatStateUsing(fn (?array $state): string => json_encode($state, JSON_UNESCAPED_SLASHES) ?: '—')->wrap()->toggleable(isToggledHiddenByDefault: true),
-        ])->recordActions([
-            Action::make('details')->label(__('View details'))->icon('heroicon-o-eye')->button()->tooltip(__('View details'))
-                ->modalHeading(__('Audit details'))->modalContent(fn (AuditLog $record) => view('filament.audit-details', compact('record')))->modalSubmitAction(false)->modalCancelActionLabel(__('Close')),
         ])->filters([
             SelectFilter::make('user_id')->label(__('User'))->relationship('user', 'email')->searchable()->preload(),
             SelectFilter::make('panel')->options(['admin' => 'Admin', 'staff' => 'Staff', 'homeowner' => 'Homeowner', 'portal' => 'Legacy portal']),

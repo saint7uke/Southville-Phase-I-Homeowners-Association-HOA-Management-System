@@ -26,7 +26,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -104,11 +103,13 @@ final class IssueCertificate
             return DB::transaction(function () use ($request, $issuer, $purpose, $previewToken, $documentData, &$storedPath): Certificate {
                 app(CertificateDuesEligibility::class)->lockForResident($request->homeowner_id);
                 $request = ServiceRequest::query()->lockForUpdate()->findOrFail($request->getKey());
-                $resolvedPurpose = $purpose ?? Str::limit((string) $request->details, 255, '');
+                $resolvedPurpose = $purpose ?? $request->subject;
                 $preview = in_array($request->request_type, CertificateTypeCatalog::ALLOWED, true)
                     ? app(ResidencyCertificatePreviews::class)->lockAndValidate($previewToken, [...$documentData, 'homeowner_id' => $request->homeowner_id, 'purpose' => $resolvedPurpose, 'type' => $request->request_type], $issuer, $request->id) : null;
                 if ($preview?->certificate_id) {
-                    return Certificate::findOrFail($preview->certificate_id);
+                    // The winning issuer may have committed after this transaction's
+                    // repeatable-read snapshot. Use a current read, as for the preview.
+                    return Certificate::query()->lockForUpdate()->findOrFail($preview->certificate_id);
                 }
 
                 $certificateType = $this->types->findByName($request->request_type);
@@ -160,7 +161,7 @@ final class IssueCertificate
                 app(CertificateDuesEligibility::class)->lockForResident((int) $data['homeowner_id']);
                 $preview = in_array($data['type'], CertificateTypeCatalog::ALLOWED, true) ? app(ResidencyCertificatePreviews::class)->lockAndValidate($data['preview_token'] ?? null, $data, $issuer) : null;
                 if ($preview?->certificate_id) {
-                    return Certificate::findOrFail($preview->certificate_id);
+                    return Certificate::query()->lockForUpdate()->findOrFail($preview->certificate_id);
                 }
                 $data['issuance_key'] = $preview?->token_hash;
                 $data['cohabitation'] = $preview?->snapshot['cohabitation'] ?? null;

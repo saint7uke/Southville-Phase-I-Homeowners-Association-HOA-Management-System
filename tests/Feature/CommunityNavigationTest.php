@@ -53,7 +53,7 @@ final class CommunityNavigationTest extends TestCase
     {
         $items = $this->communityNavigation('admin', 'hoa_admin');
 
-        $this->assertSame(Heroicon::OutlinedHomeModern, $items['Households & Provisional RBI']->getIcon());
+        $this->assertSame(Heroicon::OutlinedHomeModern, $items['Households & RBI Forms']->getIcon());
         $this->assertSame(Heroicon::OutlinedWrenchScrewdriver, $items['Projects']->getIcon());
         $this->assertSame(Heroicon::OutlinedUsers, $items['Homeowners']->getIcon());
         $this->assertTrue(Projects::canAccess());
@@ -63,7 +63,7 @@ final class CommunityNavigationTest extends TestCase
     {
         $items = $this->communityNavigation('staff', 'hoa_staff');
 
-        $this->assertSame(Heroicon::OutlinedHomeModern, $items['Households & Provisional RBI']->getIcon());
+        $this->assertSame(Heroicon::OutlinedHomeModern, $items['Households & RBI Forms']->getIcon());
         $this->assertSame(Heroicon::OutlinedUsers, $items['Homeowners']->getIcon());
         $this->assertArrayNotHasKey('Projects', $items->all());
         $this->assertFalse(Projects::canAccess());

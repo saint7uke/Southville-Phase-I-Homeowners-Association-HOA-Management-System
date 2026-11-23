@@ -7,6 +7,7 @@ namespace App\Actions\Projects;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\OperationalAccess;
+use App\Support\TextContentLimit;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -20,12 +21,14 @@ final class ManageProject
     public function save(?int $id, array $data, array $images, User $actor): Project
     {
         OperationalAccess::authorize($actor, 'manage_projects', true);
+        $existing = $id ? Project::query()->findOrFail($id) : null;
         foreach (['title', 'description'] as $key) {
-            $data[$key] = trim((string) ($data[$key] ?? ''));
+            $incoming = (string) ($data[$key] ?? '');
+            $data[$key] = $existing && $incoming === (string) $existing->{$key} ? $incoming : trim($incoming);
         }
         $validated = Validator::make([...$data, 'images' => $images], [
-            'title' => ['required', 'string', 'max:160', 'not_regex:/[\x00-\x1F\x7F]/u'],
-            'description' => ['required', 'string', 'max:10000'], 'project_date' => ['required', 'date', ...(($data['completion_status'] ?? null) === 'Planned' ? [] : ['before_or_equal:today'])],
+            'title' => ['required', 'string', TextContentLimit::rule($data['title'] ?? null, $existing?->title), 'not_regex:/[\x00-\x1F\x7F]/u'],
+            'description' => ['required', 'string', TextContentLimit::rule($data['description'] ?? null, $existing?->description)], 'project_date' => ['required', 'date', ...(($data['completion_status'] ?? null) === 'Planned' ? [] : ['before_or_equal:today'])],
             'completion_status' => ['required', Rule::in(['Planned', 'In Progress', 'Completed'])], 'publish' => ['required', 'boolean'],
             'confirm_unpublish' => ['sometimes', 'boolean'],
             'images' => ['array', 'max:5'], 'images.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:15360', 'dimensions:min_width=100,min_height=100,max_width=6000,max_height=6000'],

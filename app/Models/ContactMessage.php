@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 
 final class ContactMessage extends Model
@@ -49,6 +50,13 @@ final class ContactMessage extends Model
 
     protected static function booted(): void
     {
+        self::saving(function (self $message): void {
+            foreach (['subject', 'message'] as $field) {
+                if ($message->isDirty($field) && mb_strlen((string) $message->{$field}) > 255) {
+                    throw ValidationException::withMessages([$field => __('Changed text must be 255 characters or fewer. Shorten this field before saving.')]);
+                }
+            }
+        });
         self::creating(function (self $message): void {
             $message->reference ??= 'INQ-'.Str::upper(Str::random(12));
         });

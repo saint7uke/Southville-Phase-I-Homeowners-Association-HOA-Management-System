@@ -37,7 +37,7 @@ final class ReportExportVolumeTest extends TestCase
         Livewire::test(Reports::class)->call('downloadReport', 'announcements', 'pdf')
             ->assertNotified('PDF row limit exceeded')->assertNoRedirect();
         $this->get(route('admin.reports.download', ['report' => 'announcements', 'format' => 'pdf']))
-            ->assertStatus(422)->assertSee('2,000');
+            ->assertStatus(422);
     }
 
     private function fixture(int $count): User

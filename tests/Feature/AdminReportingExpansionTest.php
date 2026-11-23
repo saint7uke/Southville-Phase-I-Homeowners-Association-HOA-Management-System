@@ -132,7 +132,7 @@ final class AdminReportingExpansionTest extends TestCase
         $this->assertSame('50.0%', $mapped[8]);
     }
 
-    public function test_queued_xlsx_is_private_and_format_aware(): void
+    public function test_queued_xlsx_job_remains_compatible_without_a_download_route(): void
     {
         Storage::fake('local');
         $admin = $this->userWithRole('hoa_admin');
@@ -150,10 +150,10 @@ final class AdminReportingExpansionTest extends TestCase
         $this->assertSame('Completed', $export->refresh()->status);
         $this->assertStringEndsWith('.xlsx', (string) $export->file_path);
         Storage::disk('local')->assertExists($export->file_path);
-        $this->actingAs($admin, 'admin')
-            ->get(route('admin.reports.queued.download', $export))
-            ->assertOk()
-            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('admin.reports.queued.download'));
+        $this->actingAs($admin, 'admin')->get('/admin/reports/queued/'.$export->id)->assertNotFound();
+        $this->assertDatabaseHas('report_exports', ['id' => $export->id, 'status' => 'Completed', 'file_path' => $export->file_path]);
+        Storage::disk('local')->assertExists($export->file_path);
     }
 
     public function test_search_status_dates_sorting_and_archive_scope_share_one_query_contract(): void

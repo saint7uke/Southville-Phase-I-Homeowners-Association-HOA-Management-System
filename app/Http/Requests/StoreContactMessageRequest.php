@@ -18,8 +18,8 @@ final class StoreContactMessageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'subject' => ['required', 'string', 'max:160'],
-            'message' => ['required', 'string', 'max:5000'],
+            'subject' => ['required', 'string', 'max:255'],
+            'message' => ['required', 'string', 'max:255'],
             'website' => ['nullable', 'max:0'],
         ];
     }

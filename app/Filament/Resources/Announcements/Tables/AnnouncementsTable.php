@@ -11,7 +11,6 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
@@ -39,7 +38,6 @@ class AnnouncementsTable
                 TextColumn::make('published_at')
                     ->dateTime()
                     ->sortable(),
-                TextColumn::make('creator.full_name')->label(__('Created by'))->sortable(),
                 TextColumn::make('email_delivery_status')
                     ->label(__('Email delivery'))
                     ->state(function (Announcement $record): string {
@@ -130,7 +128,6 @@ class AnnouncementsTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
                 ])->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
             ])
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['emailBlast.deliveries']));

@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Homeowners\RelationManagers;
 
 use App\Filament\Resources\Homeowners\HomeownerResource;
 use App\Models\Homeowner;
+use App\Support\StatusColor;
 use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -33,8 +34,8 @@ final class TenantsRelationManager extends RelationManager
                 TextColumn::make('user.contact_number')->label(__('Contact')),
                 TextColumn::make('lease_start_date')->label(__('Lease starts'))->date(),
                 TextColumn::make('lease_end_date')->label(__('Lease ends'))->date(),
-                TextColumn::make('user.account_status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->label(__('Account'))->badge(),
-                TextColumn::make('landlord_relationship_status')->label(__('Relationship'))->badge(),
+                TextColumn::make('user.account_status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->label(__('Account'))->badge()->color(fn ($state): string => StatusColor::filament($state)),
+                TextColumn::make('landlord_relationship_status')->label(__('Relationship'))->badge()->color(fn ($state): string => StatusColor::filament($state)),
             ])
             ->recordActions([
                 Action::make('viewTenant')

@@ -8,6 +8,7 @@ use App\Models\Complaint;
 use App\Models\Homeowner;
 use App\Models\User;
 use App\Support\OperationalAccess;
+use App\Support\TextContentLimit;
 use App\Validation\ComplaintSubmissionValidator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +42,7 @@ final class UpdateComplaint
             }
 
             foreach (['subject', 'description', 'category_other', 'admin_remarks'] as $field) {
-                if (isset($data[$field]) && is_string($data[$field])) {
+                if (isset($data[$field]) && is_string($data[$field]) && $data[$field] !== (string) $locked->{$field}) {
                     $data[$field] = trim($data[$field]);
                 }
             }
@@ -53,12 +54,12 @@ final class UpdateComplaint
                 'status' => ['required', Rule::in($statuses)],
                 'admin_remarks' => ['required_if:status,Resolved,Rejected,Closed,Dismissed', 'nullable', 'string', 'max:3000'],
                 'homeowner_id' => [$administrator ? 'required' : 'sometimes', 'integer'],
-                'subject' => [$administrator ? 'required' : 'sometimes', 'string', 'max:160'],
+                'subject' => [$administrator ? 'required' : 'sometimes', 'string', TextContentLimit::rule($data['subject'] ?? null, $locked->subject)],
                 'category' => [$administrator ? 'required' : 'sometimes', Rule::in(ComplaintSubmissionValidator::CATEGORIES)],
                 'category_other' => $administrator
                     ? ['exclude_unless:category,Others', 'required', 'string', 'max:160']
                     : ['nullable', 'string', 'max:160'],
-                'description' => [$administrator ? 'required' : 'sometimes', 'string', 'min:20', 'max:5000'],
+                'description' => [$administrator ? 'required' : 'sometimes', 'string', 'min:20', TextContentLimit::rule($data['description'] ?? null, $locked->description)],
                 'handled_by' => ['nullable', 'integer'],
                 'ticket_number' => ['prohibited'], 'resolved_at' => ['prohibited'],
                 'attachment' => ['prohibited'], 'attachment_name' => ['prohibited'], 'attachments' => ['prohibited'],

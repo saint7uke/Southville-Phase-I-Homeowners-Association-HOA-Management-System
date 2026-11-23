@@ -16,7 +16,7 @@ final class StoreServiceRequest extends FormRequest
 
     public function rules(): array
     {
-        return app(ServiceRequestSubmissionValidator::class)->rules();
+        return app(ServiceRequestSubmissionValidator::class)->rules(requestType: $this->input('request_type'));
     }
 
     public function messages(): array

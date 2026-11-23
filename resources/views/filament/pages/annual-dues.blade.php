@@ -1,12 +1,18 @@
 <x-filament-panels::page>
     <div class="hoa-concern-filters">
-        @if ($residents->isNotEmpty())
-            <label><span data-i18n="Homeowner">{{ __('Homeowner') }}</span><select wire:model.live="homeownerId"><option value="" data-i18n="Select a homeowner">{{ __('Select a homeowner') }}</option>@foreach ($residents as $resident)<option value="{{ $resident->id }}">{{ $resident->user->full_name }} · {{ $resident->full_address }}</option>@endforeach</select></label>
-        @endif
         <label><span data-i18n="Year">{{ __('Year') }}</span><select wire:model.live="year">@for ($value = now('Asia/Manila')->year; $value >= now('Asia/Manila')->year - 10; $value--)<option value="{{ $value }}">{{ $value }}</option>@endfor</select></label>
     </div>
     <p data-i18n="Advance monthly dues payments are available through December of the current year. Each payment covers one billing month.">{{ __('Advance monthly dues payments are available through December of the current year. Each payment covers one billing month.') }}</p>
+    @if ($showHomeownerLookup)
+        <section aria-labelledby="annual-dues-homeowners-heading">
+            <h2 id="annual-dues-homeowners-heading" data-i18n="Homeowners">{{ __('Homeowners') }}</h2>
+            {{ $this->table }}
+        </section>
+    @endif
     @if ($summary)
+        @if ($selectedHomeowner)
+            <h2>{{ __('Monthly balances for :name', ['name' => $selectedHomeowner->user->full_name]) }}</h2>
+        @endif
         <div class="hoa-annual-scroll" tabindex="0" role="region" aria-label="{{ __('Annual dues summary') }}">
             <table class="hoa-annual-table"><thead><tr><th data-i18n="Month">{{ __('Month') }}</th>@foreach (['Charges', 'Verified payments', 'Pending payments', 'Penalties', 'Balance'] as $heading)<th>{{ __($heading) }}</th>@endforeach</tr></thead><tbody>
             @foreach ($summary['months'] as $month)

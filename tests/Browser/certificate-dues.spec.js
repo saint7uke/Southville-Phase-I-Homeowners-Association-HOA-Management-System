@@ -47,7 +47,7 @@ test('homeowner cancellation and blocked submission show no success; settlement 
     await login(page, 'homeowner', '/homeowner/service-requests/create');
     await expect(page.getByText(warning, { exact: true })).toBeVisible();
     await page.getByRole('combobox', { name: /^Request type/ }).selectOption('Certificate of Residency');
-    await page.getByRole('textbox', { name: /^Subject/ }).fill('Synthetic homeowner browser request');
+    await page.getByRole('textbox', { name: /^Purpose/ }).fill('Synthetic homeowner browser request');
     await page.getByRole('textbox', { name: /^Description/ }).fill('Synthetic request only.');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     let dialog = page.locator('.swal2-popup');
@@ -67,7 +67,7 @@ test('homeowner cancellation and blocked submission show no success; settlement 
     await expect(page.getByText('Your assessed monthly dues are settled. You may request a certificate.', { exact: true })).toBeVisible();
     await expect(page.getByText(warning, { exact: true })).toHaveCount(0);
     await page.getByRole('combobox', { name: /^Request type/ }).selectOption('Certificate of Residency');
-    await page.getByRole('textbox', { name: /^Subject/ }).fill('Synthetic settled request');
+    await page.getByRole('textbox', { name: /^Purpose/ }).fill('Synthetic settled request');
     await page.getByRole('textbox', { name: /^Description/ }).fill('Synthetic settled request only.');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.locator('.swal2-popup')).toContainText('Review and submit request');

@@ -107,12 +107,12 @@ jobs:
   mysql-test:
     needs: security-source
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 90
     services:
       mysql:
         image: mysql:8.4
         env:
-          MYSQL_DATABASE: hoa_test
+          MYSQL_DATABASE: hoa_sms_tests_certificate_dues_tests_ci
           MYSQL_USER: hoa
           MYSQL_PASSWORD: hoa_test_password
           MYSQL_ROOT_PASSWORD: root_test_password
@@ -147,7 +147,7 @@ jobs:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
           DB_PORT: 3306
-          DB_DATABASE: hoa_test
+          DB_DATABASE: hoa_sms_tests_certificate_dues_tests_ci
           DB_USERNAME: hoa
           DB_PASSWORD: hoa_test_password
           HOA_ALLOW_DESTRUCTIVE_TEST_DATABASE: 'true'
@@ -162,7 +162,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          php artisan test --compact 2>&1 | tee storage/logs/phpunit-mysql.log
+          php artisan test --compact --fail-on-risky --fail-on-skipped --log-junit storage/logs/phpunit-mysql.xml 2>&1 | tee storage/logs/phpunit-mysql.log
           status=${PIPESTATUS[0]}
 
           if (( status != 0 )); then
@@ -193,6 +193,7 @@ jobs:
           path: |
             storage/logs/mysql84-preflight.log
             storage/logs/phpunit-mysql.log
+            storage/logs/phpunit-mysql.xml
           if-no-files-found: warn
           retention-days: 7
 

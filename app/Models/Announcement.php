@@ -81,6 +81,11 @@ final class Announcement extends Model
     {
         self::creating(fn (Announcement $announcement) => $announcement->created_by ??= app(AuthenticatedActor::class)->id());
         self::saving(function (Announcement $announcement): void {
+            foreach (['title', 'content'] as $field) {
+                if ($announcement->isDirty($field) && mb_strlen((string) $announcement->{$field}) > 255) {
+                    throw ValidationException::withMessages([$field => __('Changed text must be 255 characters or fewer. Shorten this field before saving.')]);
+                }
+            }
             if ($announcement->isDirty('is_important') && ($announcement->is_important || ($announcement->exists && $announcement->getRawOriginal('is_important')))) {
                 $actor = app(AuthenticatedActor::class)->user();
                 abort_unless($actor && $actor->account_status === 'Active' && $actor->hasRole('hoa_admin') && $actor->can('manage_settings') && $actor->can('manage_announcements'), 403);

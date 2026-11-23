@@ -39,11 +39,14 @@ final class WorkflowSms
             $new = [];
             foreach ($groups as $hash => $group) {
                 $eligible = collect($group['users'])->filter(fn (User $user): bool => $this->eligibility->recipient($user, $type) !== null);
+                $body = $type === 'certificate'
+                    ? __(SmsText::TEMPLATES['certificate'], [], $eligible->first()?->preferredLocale() ?? 'en')
+                    : SmsText::TEMPLATES[$type];
                 $record = SmsDelivery::firstOrCreate(['event_key' => hash('sha256', $event), 'phone_hash' => $hash], [
                     'type' => $type, 'user_ids' => collect($group['users'])->pluck('id')->all(), 'context' => $context,
                     'phone' => $eligible->isNotEmpty() ? $group['phone'] : null,
-                    'body' => $eligible->isNotEmpty() ? SmsText::TEMPLATES[$type] : null,
-                    'segments' => SmsText::segments(SmsText::TEMPLATES[$type]),
+                    'body' => $eligible->isNotEmpty() ? $body : null,
+                    'segments' => SmsText::segments($body),
                     'status' => $eligible->isNotEmpty() ? 'Queued' : 'Skipped',
                     'failure_code' => $eligible->isNotEmpty() ? null : 'recipient_unverified_or_ineligible',
                 ]);

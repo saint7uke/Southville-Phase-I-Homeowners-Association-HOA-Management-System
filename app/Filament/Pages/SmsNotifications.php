@@ -13,6 +13,7 @@ use App\Services\Sms\SmsManagement;
 use App\Services\Sms\TextBeeClient;
 use App\Support\AuthenticatedActor;
 use App\Support\PhilippineMobile;
+use App\Support\StatusColor;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -32,7 +33,7 @@ final class SmsNotifications extends Page implements HasTable
 {
     private static function typeLabels(): array
     {
-        return array_map(__(...), ['approval' => 'Registration approval', 'due' => 'Monthly dues reminder', 'overdue' => 'Overdue dues reminder', 'payment' => 'Payment confirmation', 'complaint' => 'Complaint status update', 'announcement' => 'Important announcement', 'otp' => 'Mobile number verification', 'test' => 'Test SMS', 'incoming' => 'Incoming SMS']);
+        return array_map(__(...), ['approval' => 'Registration approval', 'due' => 'Monthly dues reminder', 'overdue' => 'Overdue dues reminder', 'payment' => 'Payment confirmation', 'complaint' => 'Complaint status update', 'announcement' => 'Important announcement', 'certificate' => 'Certificate ready for pickup', 'otp' => 'Mobile number verification', 'test' => 'Test SMS', 'incoming' => 'Incoming SMS']);
     }
 
     use InteractsWithTable;
@@ -92,7 +93,7 @@ final class SmsNotifications extends Page implements HasTable
                 TextColumn::make('type')->label(__('Notification type'))->formatStateUsing(fn ($state) => self::typeLabels()[$state] ?? __($state)),
                 TextColumn::make('preview')->label(__('Message preview'))->state(fn ($record): string => $record->type === 'otp' ? __('Verification code hidden') : ($record->body ?? __('Content expired')))->limit(120)->wrap(),
                 TextColumn::make('created_at')->label(__('Date and time'))->dateTime()->timezone('Asia/Manila'),
-                TextColumn::make('status')->badge()->formatStateUsing(fn ($state) => __($state)),
+                TextColumn::make('status')->badge()->color(fn ($state): string => StatusColor::filament($state))->formatStateUsing(fn ($state) => __($state)),
                 TextColumn::make('failure_code')->label(__('Failure category'))->placeholder('—')->wrap()->toggleable(isToggledHiddenByDefault: true),
             ])->filters([
                 SelectFilter::make('type')->label(__('Notification type'))->options(fn () => self::typeLabels()),
@@ -108,7 +109,7 @@ final class SmsNotifications extends Page implements HasTable
         $toggles = [];
         foreach (['enabled' => 'Enable SMS notifications', 'approval_enabled' => 'Registration approval SMS', 'due_enabled' => 'Monthly dues SMS',
             'overdue_enabled' => 'Overdue reminder SMS', 'payment_enabled' => 'Payment confirmation SMS', 'complaint_enabled' => 'Complaint status SMS',
-            'announcement_enabled' => 'Important announcement SMS', 'incoming_enabled' => 'Enable incoming HOA SMS inbox'] as $key => $label) {
+            'announcement_enabled' => 'Important announcement SMS', 'certificate_enabled' => 'Certificate ready for pickup SMS', 'incoming_enabled' => 'Enable incoming HOA SMS inbox'] as $key => $label) {
             $toggles[] = Toggle::make('sms_'.$key)->label(__($label))->required();
         }
 

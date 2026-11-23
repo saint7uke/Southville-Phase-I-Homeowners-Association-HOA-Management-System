@@ -24,7 +24,6 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
@@ -51,7 +50,7 @@ class CreateCertificate extends CreateRecord
             OperationalAccess::authorize(app(AuthenticatedActor::class)->user(), 'manage_requests');
             $request = ServiceRequest::where('status', 'Approved')->whereIn('request_type', CertificateTypeCatalog::ALLOWED)->findOrFail(request()->integer('request'));
             $this->sourceRequestId = $request->id;
-            $this->form->fill(['document_kind' => 'certificate', 'homeowner_id' => $request->homeowner_id, 'type' => $request->request_type, 'purpose' => Str::limit((string) $request->details, 255, '')]);
+            $this->form->fill(['document_kind' => 'certificate', 'homeowner_id' => $request->homeowner_id, 'type' => $request->request_type, 'purpose' => $request->subject]);
             $this->prefillCohabitation();
         } elseif (request()->query('document') === 'butaw') {
             OperationalAccess::authorize(app(AuthenticatedActor::class)->user(), 'manage_payments');

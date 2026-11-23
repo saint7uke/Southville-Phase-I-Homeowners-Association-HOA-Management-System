@@ -81,7 +81,7 @@ final class CertificateForm
                 Select::make('homeowner_id')->relationship('homeowner', 'id', modifyQueryUsing: fn (Builder $query): Builder => $query->whereHas('user')->with('user:id,first_name,middle_name,last_name,suffix')->when(! OperationalAccess::allows(app(AuthenticatedActor::class)->user(), 'manage_requests'), fn (Builder $q) => $q->whereRaw('1 = 0')))->getOptionLabelFromRecordUsing(fn (Homeowner $record): string => $record->user->full_name.' | '.$record->full_address)->searchable()->preload()->live()->required()
                     ->disabled(fn (string $operation, $livewire): bool => $operation === 'edit' || ($livewire->sourceRequestId ?? null) !== null)
                     ->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
-                Select::make('type')
+                Select::make('type')->label(__('Certificate Type'))
                     ->options(fn (?Certificate $record): array => $record ? [$record->type => $record->type] : app(CertificateTypeCatalog::class)->activeOptions())
                     ->disabled(fn (string $operation): bool => $operation === 'edit')
                     ->default('Certificate of Residency')->live()
@@ -100,7 +100,9 @@ final class CertificateForm
                     ->required(fn (callable $get): bool => $get('type') === CertificateTypeCatalog::OTHER_VALUE)
                     ->visible(false)
                     ->dehydrated(fn (callable $get): bool => $get('type') === CertificateTypeCatalog::OTHER_VALUE),
-                TextInput::make('purpose')->maxLength(255)->live(onBlur: true)->readOnly(fn (string $operation): bool => $operation === 'edit')
+                TextInput::make('purpose')->label(__('Certificate Purpose'))
+                    ->helperText(__('Maximum 255 characters; the purpose must fit on one printed line. Resident descriptions remain for HOA review and are not printed.'))
+                    ->maxLength(255)->live(onBlur: true)->readOnly(fn (string $operation): bool => $operation === 'edit')
                     ->dehydratedWhenHidden()
                     ->visible(fn (callable $get): bool => $get('type') !== CohabitationCertificateData::TYPE),
                 Placeholder::make('registered_phase')->label(__('Registered phase'))

@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Actions\ServiceRequests\CreateServiceRequest;
 use App\Filament\Homeowner\Resources\ServiceRequests\Pages\ListServiceRequests as HomeownerRequests;
 use App\Filament\Homeowner\Resources\ServiceRequests\Pages\ViewServiceRequest;
+use App\Filament\Resources\Certificates\CertificateResource;
+use App\Filament\Resources\Certificates\Pages\CreateCertificate;
 use App\Filament\Resources\ServiceRequests\Pages\ListServiceRequests;
 use App\Models\Certificate;
+use App\Models\CertificatePreview;
 use App\Models\Homeowner;
 use App\Models\ServiceRequest;
 use App\Models\User;
-use App\Services\OriginalCertificateRenderer;
 use App\Services\ResidencyCertificatePreviews;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
@@ -23,7 +26,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
-use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\UsesUploadedResidency;
 use Tests\TestCase;
@@ -64,25 +66,14 @@ final class ServiceRequestPreviewApprovalTest extends TestCase
         $request = $this->serviceRequest($status);
         $this->login($panel);
         $page = Livewire::test($panel === 'homeowner' ? HomeownerRequests::class : ListServiceRequests::class);
-        if ($status === 'Approved' && $panel !== 'homeowner') {
-            $page->assertTableActionVisible('draftPreview', $request)
-                ->assertTableActionHasUrl('draftPreview', route('service-requests.draft', $request), $request);
-            $this->confirmUploadedSource();
-            $renderer = app(OriginalCertificateRenderer::class);
-            $proxy = Mockery::mock($renderer);
-            $proxy->shouldReceive('render')->once()->with(Mockery::type('array'), Mockery::type('array'), true)
-                ->andReturnUsing(fn (array $layout, array $values, bool $draft): string => $renderer->render($layout, $values, $draft));
-            $this->instance(OriginalCertificateRenderer::class, $proxy);
-        } else {
-            $page->assertTableActionHidden('draftPreview', $request);
-        }
+        $page->assertDontSee('Preview draft PDF');
         $before = $request->fresh()->getAttributes();
         $auditCount = DB::table('audit_logs')->count();
         Notification::fake();
         $response = $this->get(route('service-requests.draft', $request));
         if ($status === 'Approved' && $panel !== 'homeowner') {
-            $response->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertHeader('Cache-Control', 'no-store, private');
-            $this->assertTrue(str_starts_with($response->getContent(), '%PDF-'), 'The approved draft must contain PDF bytes.');
+            $response->assertRedirect(CertificateResource::getUrl('create', ['request' => $request->id], panel: $panel));
+            $this->assertFalse(str_starts_with($response->getContent(), '%PDF-'));
         } else {
             $response->assertForbidden();
             $this->assertFalse(str_starts_with($response->getContent(), '%PDF-'));
@@ -91,6 +82,49 @@ final class ServiceRequestPreviewApprovalTest extends TestCase
         $this->assertDatabaseCount('certificates', 0);
         $this->assertDatabaseCount('certificate_previews', 0);
         $this->assertSame($auditCount, DB::table('audit_logs')->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_residency_request_uses_a_short_subject_as_printed_purpose_and_rejects_overflow(): void
+    {
+        $this->requireResidencyFont();
+        $details = str_repeat('Additional information for HOA review. ', 5);
+        $request = app(CreateServiceRequest::class)->handle($this->owner, [
+            'request_type' => 'Certificate of Residency', 'subject' => 'Bank Account Application', 'details' => $details,
+        ], [], $this->resident);
+
+        $this->assertSame('Bank Account Application', $request->subject);
+        $this->assertSame(trim($details), $request->details);
+
+        DB::table('service_requests')->where('id', $request->id)->update(['status' => 'Approved']);
+        $request->refresh();
+        $this->login('admin');
+        $this->confirmUploadedSource();
+        $component = Livewire::withQueryParams(['request' => $request->id])
+            ->test(CreateCertificate::class)
+            ->assertSet('data.purpose', 'Bank Account Application')
+            ->call('preparePreview')
+            ->assertHasNoErrors();
+        $this->assertDatabaseCount('certificate_previews', 1);
+        $snapshot = CertificatePreview::query()->sole()->snapshot;
+        $this->assertSame('Bank Account Application', $snapshot['purpose']);
+        $this->assertNotSame(trim($details), $snapshot['purpose']);
+        $this->get(route('certificates.residency-preview', $component->get('previewToken')))
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        Notification::fake();
+        $before = ServiceRequest::query()->count();
+        foreach ([str_repeat('W', 160), "Bank Account\nApplication"] as $purpose) {
+            try {
+                app(CreateServiceRequest::class)->handle($this->owner, [
+                    'request_type' => 'Certificate of Residency', 'subject' => $purpose, 'details' => 'A valid review description.',
+                ], [], $this->resident);
+                $this->fail('An unprintable certificate purpose must be rejected.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('subject', $exception->errors());
+            }
+        }
+        $this->assertSame($before, ServiceRequest::query()->count());
         Notification::assertNothingSent();
     }
 
@@ -118,6 +152,18 @@ final class ServiceRequestPreviewApprovalTest extends TestCase
         $this->login('staff');
         $this->staff->syncRoles([]);
         $this->get(route('service-requests.draft', $request))->assertForbidden();
+        $this->assertDatabaseCount('certificates', 0);
+    }
+
+    public function test_approved_residency_legacy_preview_url_enters_preparation_without_rendering_or_creating_a_preview(): void
+    {
+        $request = $this->serviceRequest('Approved');
+        $this->login('admin');
+
+        $this->get(route('service-requests.draft', $request))
+            ->assertRedirect(CertificateResource::getUrl('create', ['request' => $request->id], panel: 'admin'))
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertDatabaseCount('certificate_previews', 0);
         $this->assertDatabaseCount('certificates', 0);
     }
 

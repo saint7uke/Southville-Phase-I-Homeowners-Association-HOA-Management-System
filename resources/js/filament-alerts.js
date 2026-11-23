@@ -1,4 +1,5 @@
 import { confirm, notify, handleRequestError } from './alerts';
+import './character-counts';
 import './sms-enrollment';
 
 let activeAction = null;

@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Support\ActionFeedback;
 use App\Support\AuthenticatedActor;
 use App\Support\OperationalAccess;
+use App\Support\StatusColor;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -24,6 +25,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Validation\ValidationException;
@@ -47,17 +49,16 @@ final class Projects extends Page implements HasTable
     {
         abort_unless(self::canAccess(), 403);
 
-        return $table->query(Project::query())->columns([TextColumn::make('title')->searchable()->sortable(), TextColumn::make('project_date')->date()->sortable(), TextColumn::make('completion_status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge(), TextColumn::make('publication')->label(__('Publication'))->state(fn (Project $record): string => $record->completion_status === 'Completed' && $record->published_at?->lte(now()) && ! $record->trashed() ? __('Published') : __('Unpublished'))->badge(), TextColumn::make('published_at')->dateTime()->placeholder(__('Unpublished'))])
-            ->filters([TrashedFilter::make()])->recordActions([
+        return $table->query(Project::query())->columns([TextColumn::make('title')->searchable()->sortable(), TextColumn::make('project_date')->date()->sortable(), TextColumn::make('completion_status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge()->color(fn ($state): string => StatusColor::filament($state)), TextColumn::make('publication')->label(__('Publication'))->state(fn (Project $record): string => $record->completion_status === 'Completed' && $record->published_at?->lte(now()) && ! $record->trashed() ? __('Published') : __('Unpublished'))->badge()->color(fn (Project $record): string => StatusColor::filament($record->completion_status === 'Completed' && $record->published_at?->lte(now()) && ! $record->trashed() ? 'Published' : 'Unpublished')), TextColumn::make('published_at')->dateTime()->placeholder(__('Unpublished'))])
+            ->filters([SelectFilter::make('completion_status')->options(['Planned' => __('Planned'), 'In Progress' => __('In Progress'), 'Completed' => __('Completed')]), TrashedFilter::make()])->recordActions([
                 Action::make('edit')->modalSubmitActionLabel(__('Save Project'))->schema($this->fields())->fillForm(fn (Project $record) => [...$record->only(['title', 'description', 'project_date', 'completion_status']), 'publish' => $record->completion_status === 'Completed' && $record->published_at !== null])->visible(fn (Project $record) => ! $record->trashed())->action(fn (Project $record, array $data) => $this->save($record->id, $data)),
                 Action::make('archive')->color('danger')->requiresConfirmation()->visible(fn (Project $record) => ! $record->trashed())->action(fn (Project $record) => ActionFeedback::after('Project Archived Successfully!', fn () => app(ManageProject::class)->archive($record->id, false, app(AuthenticatedActor::class)->user()))),
-                Action::make('restore')->requiresConfirmation()->visible(fn (Project $record) => $record->trashed())->action(fn (Project $record) => ActionFeedback::after('Project Restored Successfully!', fn () => app(ManageProject::class)->archive($record->id, true, app(AuthenticatedActor::class)->user()))),
             ]);
     }
 
     private function fields(): array
     {
-        return [TextInput::make('title')->required()->maxLength(160), Textarea::make('description')->required()->maxLength(10000), DatePicker::make('project_date')->required()->maxDate(fn (Get $get) => $get('completion_status') === 'Planned' ? null : today()),
+        return [TextInput::make('title')->required()->maxLength(fn (?Project $record): int => max(255, mb_strlen((string) $record?->title))), Textarea::make('description')->required()->maxLength(fn (?Project $record): int => max(255, mb_strlen((string) $record?->description))), DatePicker::make('project_date')->required()->maxDate(fn (Get $get) => $get('completion_status') === 'Planned' ? null : today()),
             Select::make('completion_status')->options(array_combine(['Planned', 'In Progress', 'Completed'], ['Planned', 'In Progress', 'Completed']))->default('Planned')->required()->live()
                 ->afterStateUpdated(function (?string $state, Set $set): void {
                     if ($state !== 'Completed') {

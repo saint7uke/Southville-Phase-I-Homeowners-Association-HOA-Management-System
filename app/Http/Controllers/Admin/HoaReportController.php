@@ -55,7 +55,7 @@ final class HoaReportController extends Controller
         }
 
         $records = $export->query()->limit(2001)->get();
-        abort_if($records->count() > 2000, 422, 'This PDF exceeds 2,000 rows. Narrow the filters or use a queued CSV/XLSX export.');
+        abort_if($records->count() > 2000, 422, 'This PDF exceeds 2,000 rows. Narrow the filters or download CSV/XLSX instead.');
 
         $response = Pdf::loadView('pdf.report', [
             'letterhead' => $withLetterhead ? app(AdminExportLetterhead::class)->dataUri() : null,

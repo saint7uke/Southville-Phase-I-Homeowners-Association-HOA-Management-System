@@ -29,7 +29,7 @@
                             <article class="rounded-xl border border-gray-200 p-4 dark:border-white/10">
                                 <div class="flex items-start justify-between gap-3">
                                     <h3 class="font-semibold text-gray-950 dark:text-white">{{ $tenant['name'] }}</h3>
-                                    <span class="rounded-full bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-400/10 dark:text-primary-300">{{ $tenant['status'] }}</span>
+                                    <span class="hoa-status-chip {{ \App\Support\StatusColor::cssClass($tenant['status']) }}">{{ __($tenant['status']) }}</span>
                                 </div>
                                 <dl class="mt-4 grid gap-2 text-sm">
                                     <div><dt class="text-gray-500 dark:text-gray-400" data-i18n="Contact">{{ __('Contact') }}</dt><dd class="font-medium">{{ $tenant['contact'] }}</dd></div>

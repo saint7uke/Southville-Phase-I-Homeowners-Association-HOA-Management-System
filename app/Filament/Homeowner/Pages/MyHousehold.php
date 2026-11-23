@@ -8,6 +8,7 @@ use App\Actions\Households\ManageHousehold;
 use App\Actions\Households\ManageHouseholdHead;
 use App\Models\Household;
 use App\Services\OwnHouseholdSummary;
+use App\Support\StatusColor;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
@@ -78,7 +79,7 @@ final class MyHousehold extends Page implements HasTable
                     TextColumn::make('residency_status')->label(__('Residency status'))->badge()->wrap()
                         ->description(fn (): HtmlString => $this->translatedLabel('Residency status'), position: 'above')
                         ->formatStateUsing(fn (string $state): string|HtmlString => in_array($state, ManageHousehold::RESIDENCY, true) ? $this->translatedLabel($state) : $state)
-                        ->color(fn (string $state): string => $state === 'Resident' ? 'success' : 'gray'),
+                        ->color(fn (string $state): string => StatusColor::filament($state)),
                 ])->from('md'),
             ])
             ->defaultSort(fn (Builder $query): Builder => $query->orderBy('full_name')->orderBy('id'))

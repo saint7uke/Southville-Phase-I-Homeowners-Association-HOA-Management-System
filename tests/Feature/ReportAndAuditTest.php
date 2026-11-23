@@ -15,7 +15,6 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Maatwebsite\Excel\Facades\Excel;
@@ -91,7 +90,7 @@ final class ReportAndAuditTest extends TestCase
 
         $this->actingAs($admin, 'admin')->get('/admin/reports')->assertOk()->assertSee('Full Payment Collection History')->assertSee('report-type');
         Filament::setCurrentPanel(Filament::getPanel('admin'));
-        Livewire::test(Reports::class)->set('selectedReport', 'payment-history')->assertSee('Queue CSV')->assertSee('All statuses');
+        Livewire::test(Reports::class)->set('selectedReport', 'payment-history')->assertDontSee('Queue CSV')->assertDontSee('My queued exports')->assertSee('All statuses');
         $this->actingAs($staff, 'staff')->get('/staff/reports')->assertOk()->assertDontSee('Full Payment Collection History');
         $this->actingAs($admin, 'admin')->get(route('admin.reports.download', ['report' => 'homeowners', 'format' => 'pdf']))->assertNotFound();
     }
@@ -113,7 +112,7 @@ final class ReportAndAuditTest extends TestCase
         }
     }
 
-    public function test_queued_csv_is_generated_privately_and_only_its_owner_can_download_it(): void
+    public function test_queued_export_access_is_retired_without_deleting_existing_exports_or_files(): void
     {
         Storage::fake('local');
         $admin = $this->userWithRole('hoa_admin');
@@ -127,19 +126,16 @@ final class ReportAndAuditTest extends TestCase
             'status' => 'Pending',
         ]);
 
-        (new GenerateHoaReport($export->id))->handle();
-        $export->refresh();
+        Storage::disk('local')->put('reports/existing.csv', 'existing export');
+        $export->update(['status' => 'Completed', 'file_path' => 'reports/existing.csv']);
 
-        $this->assertSame('Completed', $export->status);
-        Storage::disk('local')->assertExists($export->file_path);
+        $this->actingAs($otherAdmin, 'admin')->get('/admin/reports/queued/'.$export->id)->assertNotFound();
+        $this->actingAs($admin, 'admin')->get('/admin/reports/queued/'.$export->id)->assertNotFound();
+        $this->assertSame('Completed', $export->refresh()->status);
+        Storage::disk('local')->assertExists('reports/existing.csv');
 
-        $this->actingAs($otherAdmin, 'admin')
-            ->get(route('admin.reports.queued.download', $export))
-            ->assertForbidden();
-        $this->actingAs($admin, 'admin')
-            ->get(route('admin.reports.queued.download', $export))
-            ->assertOk()
-            ->assertDownload('homeowners-'.$export->created_at->toDateString().'.csv');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Livewire::test(Reports::class)->assertDontSee('Queue CSV')->assertDontSee('My queued exports');
     }
 
     public function test_report_selection_shows_only_the_chosen_report_and_resets_pagination(): void
@@ -181,27 +177,20 @@ final class ReportAndAuditTest extends TestCase
             'expires_at' => now()->addDay(),
         ]);
 
-        $this->actingAs($user, 'staff')->get(route('staff.reports.queued.download', $export))->assertForbidden();
+        $this->actingAs($user, 'staff')->get('/staff/reports/queued/'.$export->id)->assertNotFound();
     }
 
     public function test_report_actions_read_the_filters_bound_to_the_form(): void
     {
-        Queue::fake();
         $admin = $this->userWithRole('hoa_admin');
         $this->actingAs($admin, 'admin');
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         Livewire::test(Reports::class)
             ->set('filters.homeowners', ['from' => '2026-01-01', 'to' => '2026-09-01', 'status' => 'Active'])
-            ->call('queueReport', 'homeowners')
-            ->assertHasNoErrors()
             ->call('previewReport', 'homeowners')
             ->assertDispatched('report-preview', fn ($event, $parameters): bool => $parameters['title'] === 'Homeowner Master List');
-
-        $export = ReportExport::query()->sole();
-        $this->assertSame('Active', $export->filters['status']);
-        $this->assertSame('2026-01-01', $export->filters['from']);
-        Queue::assertPushed(GenerateHoaReport::class);
+        $this->assertSame(0, ReportExport::query()->count());
     }
 
     public function test_report_preview_only_claims_more_rows_when_an_eleventh_record_exists(): void

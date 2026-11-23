@@ -19,8 +19,8 @@ final class SendContactMessageReply
     {
         Gate::forUser($actor)->authorize('update', $message);
         $validated = Validator::make($data, [
-            'subject' => ['required', 'string', 'max:200'],
-            'body' => ['required', 'string', 'max:10000'],
+            'subject' => ['required', 'string', 'max:255'],
+            'body' => ['required', 'string', 'max:255'],
             'idempotency_token' => ['required', 'uuid'],
         ])->validate();
 

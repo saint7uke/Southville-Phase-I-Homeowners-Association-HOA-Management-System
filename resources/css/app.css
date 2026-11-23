@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './workflow-revisions.css';
 @import './record-actions.css';
+@import './status-colors.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -125,7 +126,6 @@ button, input, select, textarea { font: inherit; }
 .data-table caption { text-align: start; font-weight: 800; padding-block-end: 1rem; }
 .data-table th, .data-table td { padding: .9rem; text-align: start; border-block-end: 1px solid var(--border); }
 .data-table th { color: var(--muted); font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; }
-.status { display: inline-flex; padding: .2rem .6rem; border-radius: 999px; background: var(--surface-soft); font-size: .82rem; font-weight: 750; }
 .form-card { inline-size: min(100%, 46rem); padding: clamp(1.25rem, 4vw, 2.25rem); background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; }
 .form-grid { display: grid; gap: 1rem; }
 .form-grid.two { grid-template-columns: 1fr; }

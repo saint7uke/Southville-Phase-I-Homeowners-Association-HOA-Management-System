@@ -8,23 +8,25 @@ use App\Models\Homeowner;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Services\CertificateTypeCatalog;
+use App\Services\OriginalCertificateRenderer;
 use App\Support\CertificateTypeName;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class ServiceRequestSubmissionValidator
 {
     public function __construct(private readonly CertificateTypeCatalog $certificateTypes) {}
 
     /** @return array<string, array<int, mixed>> */
-    public function rules(bool $allowAssignment = false): array
+    public function rules(bool $allowAssignment = false, ?string $requestType = null): array
     {
         return [
             'request_type' => ['required', 'string', Rule::in($this->certificateTypes->requestTypes())],
-            'subject' => ['required', 'string', 'max:160'],
-            'details' => ['required', 'string', 'max:3000'],
+            'subject' => ['required', 'string', 'max:255'],
+            'details' => ['required', 'string', 'max:255'],
             'handled_by' => $allowAssignment
                 ? ['nullable', 'integer', Rule::exists('users', 'id')->where(fn ($query) => $query->whereNull('deleted_at')->where('account_status', 'Active'))]
                 : ['prohibited'],
@@ -93,7 +95,7 @@ final class ServiceRequestSubmissionValidator
         $data = $this->normalize($data);
         $data['attachments'] = $files;
 
-        $validator = Validator::make($data, $this->rules($actor->hasRole('hoa_admin')), self::messages());
+        $validator = Validator::make($data, $this->rules($actor->hasRole('hoa_admin'), $data['request_type'] ?? null), self::messages());
         $validator->after(function ($validator) use ($homeowner, $actor, $data): void {
             $resident = User::withTrashed()->find($homeowner->user_id);
             if (! $homeowner->exists || $homeowner->trashed() || $resident === null || $resident->trashed()) {
@@ -110,6 +112,15 @@ final class ServiceRequestSubmissionValidator
                     $validator->errors()->add('handled_by', __('Select an active HOA staff member.'));
                 }
             }
+
+            if (($data['request_type'] ?? null) === 'Certificate of Residency' && is_string($data['subject'] ?? null) && filled($data['subject'])) {
+                try {
+                    $layout = json_decode(file_get_contents(resource_path('certificates/residency-2026/layout.json')), true, flags: JSON_THROW_ON_ERROR);
+                    app(OriginalCertificateRenderer::class)->assertValueFits($layout, 'purpose', $data['subject']);
+                } catch (ValidationException $exception) {
+                    $validator->errors()->add('subject', collect($exception->errors())->flatten()->first() ?? __('Enter a short, single-line purpose that fits the Residency certificate.'));
+                }
+            }
         });
 
         $validated = $validator->validate();
@@ -119,5 +130,17 @@ final class ServiceRequestSubmissionValidator
         }
 
         return $validated;
+    }
+
+    public function assertResidencyPurposeFits(string $purpose): void
+    {
+        $layout = json_decode(file_get_contents(resource_path('certificates/residency-2026/layout.json')), true, flags: JSON_THROW_ON_ERROR);
+        try {
+            app(OriginalCertificateRenderer::class)->assertValueFits($layout, 'purpose', $purpose);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages([
+                'subject' => collect($exception->errors())->flatten()->first() ?? __('Enter a short, single-line purpose that fits the Residency certificate.'),
+            ]);
+        }
     }
 }

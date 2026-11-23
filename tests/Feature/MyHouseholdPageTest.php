@@ -104,7 +104,7 @@ final class MyHouseholdPageTest extends TestCase
             ->assertDontSee('Female')->assertCanNotSeeTableRecords($members->slice(10));
         $this->assertCount(10, $page->instance()->getTableRecords());
         $this->assertNull($page->instance()->getTableRecord((string) $other->members()->first()->id));
-        $memberQueries = collect(DB::getQueryLog())->filter(fn ($query): bool => str_contains($query['query'], '"full_name", "relationship", "residency_status"'));
+        $memberQueries = collect(DB::getQueryLog())->filter(fn ($query): bool => str_contains(str_replace(['"', '`'], '', $query['query']), 'full_name, relationship, residency_status'));
         $this->assertNotEmpty($memberQueries);
         $this->assertTrue($memberQueries->contains(fn ($query): bool => str_contains($query['query'], 'limit 10')));
         foreach ($page->instance()->getTableRecords() as $record) {

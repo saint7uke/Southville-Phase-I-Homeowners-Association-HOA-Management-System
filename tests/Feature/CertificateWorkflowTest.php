@@ -59,10 +59,13 @@ final class CertificateWorkflowTest extends TestCase
         $this->assertNotNull($certificate->file_path);
         Storage::disk('local')->assertExists($certificate->file_path);
         $this->assertStringContainsString('/Subtype /Image', Storage::disk('local')->get($certificate->file_path));
-        $this->actingAs($homeowner->user, 'web')
+        $this->actingAs($staff, 'web')
             ->get(URL::temporarySignedRoute('certificates.download', now()->addMinutes(30), $certificate))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+        $this->actingAs($homeowner->user, 'web')
+            ->get(URL::temporarySignedRoute('certificates.download', now()->addMinutes(30), $certificate))
+            ->assertForbidden();
         $this->actingAs($this->homeowner()->user, 'web')
             ->get(URL::temporarySignedRoute('certificates.download', now()->addMinutes(30), $certificate))
             ->assertNotFound();
@@ -155,7 +158,7 @@ final class CertificateWorkflowTest extends TestCase
 
         app(RevokeCertificate::class)->handle($certificate, $admin, 'Information needs correction.');
         $this->assertSame('Revoked', $certificate->refresh()->status);
-        $this->actingAs($homeowner->user, 'web')
+        $this->actingAs($admin, 'web')
             ->get(URL::temporarySignedRoute('certificates.download', now()->addMinutes(30), $certificate))
             ->assertNotFound();
     }

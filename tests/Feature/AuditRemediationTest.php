@@ -12,17 +12,20 @@ use App\Actions\Dues\SaveDuesSetting;
 use App\Actions\Roles\UpdateRolePermissions;
 use App\Filament\Resources\Complaints\Pages\EditComplaint;
 use App\Filament\Resources\DuesSettings\Pages\ListDuesSettings;
+use App\Jobs\DeliverWorkflowMail;
 use App\Models\AuditLog;
 use App\Models\Complaint;
 use App\Models\ContactMessage;
 use App\Models\DuesObligation;
 use App\Models\DuesSetting;
+use App\Models\EmailDelivery;
 use App\Models\Homeowner;
 use App\Models\Role;
 use App\Models\ServiceRequest;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Notifications\OperationalAlert;
+use App\Services\WorkflowMail;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
@@ -257,6 +260,9 @@ final class AuditRemediationTest extends TestCase
         Notification::assertNotSentTo($staff, OperationalAlert::class);
         $staff->givePermissionTo('manage_contact_messages');
         ContactMessage::query()->create(['name' => 'Synthetic sender', 'email' => 'sender@example.test', 'subject' => 'Permitted inquiry', 'message' => 'Synthetic private message', 'status' => 'New']);
+        foreach (EmailDelivery::where('user_id', $staff->id)->where('type', 'OperationalAlert')->get() as $delivery) {
+            (new DeliverWorkflowMail($delivery->id))->handle(app(WorkflowMail::class));
+        }
         Notification::assertSentToTimes($staff, OperationalAlert::class, 1);
         SystemSetting::current()->update(['contact_notifications' => false]);
         ContactMessage::query()->create(['name' => 'Synthetic sender', 'email' => 'sender@example.test', 'subject' => 'Disabled inquiry', 'message' => 'Synthetic private message', 'status' => 'New']);

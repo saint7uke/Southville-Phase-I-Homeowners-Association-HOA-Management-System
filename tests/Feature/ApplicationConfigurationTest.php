@@ -43,7 +43,7 @@ final class ApplicationConfigurationTest extends TestCase
 
     public function test_the_health_endpoint_fails_when_the_database_is_unavailable(): void
     {
-        DB::shouldReceive('select')
+        DB::partialMock()->shouldReceive('select')
             ->once()
             ->with('select 1')
             ->andThrow(new RuntimeException('Simulated database outage.'));

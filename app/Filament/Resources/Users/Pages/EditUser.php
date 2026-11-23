@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Support\AuthenticatedActor;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
@@ -79,7 +78,6 @@ class EditUser extends EditRecord
     {
         return [
             DeleteAction::make(),
-            RestoreAction::make(),
         ];
     }
 }

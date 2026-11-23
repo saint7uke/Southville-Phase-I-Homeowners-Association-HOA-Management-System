@@ -13,6 +13,7 @@ final class SmsText
         'payment' => 'Southville Phase I HOA: Your payment has been verified successfully. Thank you for settling your association dues!',
         'complaint' => 'Southville Phase I HOA: Your submitted complaint has been updated. Please log in to your homeowner account to view its status.',
         'announcement' => 'Southville Phase I HOA ADVISORY: Please be informed of an important community announcement. Log in to your homeowner account for details.',
+        'certificate' => 'Southville Phase I HOA: Your certificate is ready for pickup at the HOA office. Please check your homeowner account for details.',
         'test' => 'Southville Phase I HOA: This is a test SMS notification.',
     ];
 

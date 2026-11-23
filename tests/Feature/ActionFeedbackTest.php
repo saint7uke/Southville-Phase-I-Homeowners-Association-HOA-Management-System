@@ -149,7 +149,7 @@ final class ActionFeedbackTest extends TestCase
         $this->assertSame([], ActionConfirmation::attributes(Action::make('save')->submit('save')));
     }
 
-    public function test_contact_restore_confirms_and_reports_actual_backend_result(): void
+    public function test_contact_restore_control_is_not_rendered_for_archived_records(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $admin = User::factory()->create();
@@ -158,14 +158,9 @@ final class ActionFeedbackTest extends TestCase
         $this->actingAs($admin, 'admin');
         $message = ContactMessage::create(['name' => 'Fixture', 'email' => 'fixture@example.test', 'subject' => 'Test inquiry', 'message' => 'Test message', 'status' => 'New']);
         $message->delete();
-        $page = Livewire::test(EditContactMessage::class, ['record' => $message->getRouteKey()])->mountAction('restore');
+        $page = Livewire::test(EditContactMessage::class, ['record' => $message->getRouteKey()]);
         $this->assertTrue($message->fresh()->trashed());
-        $this->assertTrue($page->instance()->getMountedAction()->isConfirmationRequired());
-        $page->unmountAction()->assertSet('mountedActions', []);
-        $this->assertTrue($message->fresh()->trashed());
-        $page->mountAction('restore');
-        $page->callMountedAction()->assertNotified('Contact Inquiry Restored Successfully!');
-        $this->assertFalse($message->fresh()->trashed());
+        $page->assertDontSee(__('Restore'));
     }
 
     public function test_public_flash_is_escaped_and_reset_response_stays_generic(): void

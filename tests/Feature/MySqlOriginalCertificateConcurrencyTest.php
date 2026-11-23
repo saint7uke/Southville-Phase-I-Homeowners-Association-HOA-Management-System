@@ -11,7 +11,8 @@ use App\Services\CertificateTemplates;
 use App\Services\ResidencyCertificatePreviews;
 use Carbon\Carbon;
 use Database\Seeders\RolesAndPermissionsSeeder;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\Process;
@@ -19,11 +20,11 @@ use Tests\TestCase;
 
 final class MySqlOriginalCertificateConcurrencyTest extends TestCase
 {
-    use DatabaseMigrations {
-        runDatabaseMigrations as private runDisposableMigrations;
+    use DatabaseTruncation {
+        truncateDatabaseTables as private truncateDisposableTables;
     }
 
-    public function runDatabaseMigrations(): void
+    protected function truncateDatabaseTables(): void
     {
         if (config('database.default') !== 'mysql') {
             $this->markTestSkipped('Certificate row-lock concurrency requires the separately configured disposable MySQL test database.');
@@ -32,7 +33,10 @@ final class MySqlOriginalCertificateConcurrencyTest extends TestCase
         if (! is_string($font) || ! is_file($font)) {
             $this->markTestSkipped('Requires the licensed original Times New Roman Bold font; no substitute is used in concurrency acceptance.');
         }
-        $this->runDisposableMigrations();
+        $this->truncateDisposableTables();
+        $this->beforeApplicationDestroyed(static function (): void {
+            RefreshDatabaseState::$migrated = false;
+        });
     }
 
     public function test_two_issuers_can_create_only_one_original_certificate_for_an_approved_request(): void

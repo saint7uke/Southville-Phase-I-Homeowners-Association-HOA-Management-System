@@ -11,20 +11,23 @@ use App\Services\CertificateTypeCatalog;
 use App\Support\ActionFeedback;
 use App\Support\AuthenticatedActor;
 use App\Support\OperationalAccess;
+use App\Support\StatusColor;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ServiceRequestsTable
 {
@@ -34,7 +37,7 @@ class ServiceRequestsTable
             ->columns([
                 TextColumn::make('homeowner.user.full_name')
                     ->label(__('Homeowner'))
-                    ->searchable(['first_name', 'last_name']),
+                    ->searchable(['first_name', 'middle_name', 'last_name', 'email']),
                 TextColumn::make('ticket_number')
                     ->searchable(),
                 TextColumn::make('request_type')
@@ -43,7 +46,7 @@ class ServiceRequestsTable
                     ->searchable()
                     ->wrap(),
                 TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))
-                    ->badge(),
+                    ->badge()->color(fn ($state): string => StatusColor::filament($state)),
                 TextColumn::make('handler.full_name')
                     ->label(__('Assigned staff'))
                     ->sortable()->toggleable(isToggledHiddenByDefault: true),
@@ -77,14 +80,32 @@ class ServiceRequestsTable
             ->recordActions([
                 Action::make('approve')->label(__('Approve'))->icon('heroicon-o-check')->button()->tooltip(__('Approve'))->color('success')->requiresConfirmation()
                     ->visible(fn (ServiceRequest $record): bool => $record->status === 'Processing' && (Filament::auth()->user()?->can('update', $record) ?? false))
-                    ->action(fn (ServiceRequest $record) => ActionFeedback::after('Service Request Approved Successfully!', fn () => app(UpdateServiceRequest::class)->handle($record, [...$record->only(['subject', 'details', 'handled_by', 'admin_remarks']), 'status' => 'Approved'], app(AuthenticatedActor::class)->user()))),
+                    ->action(function (ServiceRequest $record): void {
+                        try {
+                            app(UpdateServiceRequest::class)->handle($record, [...$record->only(['subject', 'details', 'handled_by', 'admin_remarks']), 'status' => 'Approved'], app(AuthenticatedActor::class)->user());
+                        } catch (ValidationException $exception) {
+                            Notification::make()->danger()
+                                ->title(__('Request approval was not completed'))
+                                ->body(collect($exception->errors())->flatten()->first() ?? __('Please review the request and try again.'))
+                                ->send();
+
+                            return;
+                        } catch (Throwable $exception) {
+                            report($exception);
+                            Notification::make()->danger()
+                                ->title(__('Request approval was not completed'))
+                                ->body(__('The request could not be approved. Please refresh the list and try again.'))
+                                ->send();
+
+                            return;
+                        }
+
+                        ActionFeedback::success('Service Request Approved Successfully!');
+                    }),
                 Action::make('reject')->label(__('Reject'))->icon('heroicon-o-x-mark')->button()->tooltip(__('Reject'))->color('danger')->requiresConfirmation()
                     ->schema([Textarea::make('admin_remarks')->label(__('Rejection reason'))->required()->maxLength(3000)])
                     ->visible(fn (ServiceRequest $record): bool => in_array($record->status, ['Pending', 'Processing'], true) && (Filament::auth()->user()?->can('update', $record) ?? false))
                     ->action(fn (ServiceRequest $record, array $data) => ActionFeedback::after('Service Request Rejected Successfully!', fn () => app(UpdateServiceRequest::class)->handle($record, [...$record->only(['subject', 'details', 'handled_by']), 'admin_remarks' => $data['admin_remarks'], 'status' => 'Rejected'], app(AuthenticatedActor::class)->user()))),
-                Action::make('draftPreview')->label(__('Preview draft PDF'))->url(fn (ServiceRequest $record): string => route('service-requests.draft', $record))->openUrlInNewTab()
-                    ->visible(fn (ServiceRequest $record): bool => ! $record->trashed()
-                        && $record->request_type === 'Certificate of Residency' && $record->status === 'Approved'),
                 Action::make('issueCertificate')
                     ->label(fn (ServiceRequest $record): string => in_array($record->request_type, CertificateTypeCatalog::ALLOWED, true) ? __('Prepare certificate') : __('Issue certificate'))
                     ->icon('heroicon-o-document-check')
@@ -106,7 +127,6 @@ class ServiceRequestsTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
                 ])->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
             ]);
     }

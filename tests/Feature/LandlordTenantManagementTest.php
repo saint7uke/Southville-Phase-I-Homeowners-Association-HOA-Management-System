@@ -15,7 +15,9 @@ use App\Services\LandlordSelectionTokens;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -28,6 +30,7 @@ final class LandlordTenantManagementTest extends TestCase
     {
         parent::setUp();
         $this->seed(RolesAndPermissionsSeeder::class);
+        Storage::fake('local');
     }
 
     public function test_endpoint_matches_one_active_owner_at_the_same_normalized_address(): void
@@ -404,6 +407,7 @@ final class LandlordTenantManagementTest extends TestCase
             'ownership_type' => 'Tenant', 'landlord_name' => $landlordName,
             'landlord_contact' => '09181234567', 'lease_start_date' => '2026-01-01',
             'lease_end_date' => '2027-01-01', 'privacy_consent' => '1',
+            'verification_document' => UploadedFile::fake()->create('verification.pdf', 10, 'application/pdf'),
         ];
     }
 }

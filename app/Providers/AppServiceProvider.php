@@ -35,8 +35,11 @@ use App\Support\ActionConfirmation;
 use App\Support\ActionFeedback;
 use App\Support\RecordActionIcons;
 use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Field;
+use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Facades\FilamentView;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Table;
@@ -73,18 +76,43 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        CreateRecord::disableCreateAnother();
+        CreateAction::configureUsing(fn (CreateAction $action): CreateAction => $action->createAnother(false), isImportant: true);
+
         $this->loadViewsFrom(base_path('vendor/filament/actions/resources/views'), 'hoa-filament-actions');
         FilamentView::registerRenderHook(PanelsRenderHook::HEAD_END, fn (): View => view('filament.hooks.alerts'));
         FilamentView::registerRenderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): View => view('components.locale-switcher'));
         FilamentView::registerRenderHook(PanelsRenderHook::SIMPLE_LAYOUT_START, fn (): ?View => filament()->auth()->check() ? null : view('components.locale-toolbar'));
         FilamentView::registerRenderHook(PanelsRenderHook::HEAD_END, fn (): View => view('filament.hooks.locale-meta'));
+        FilamentView::registerRenderHook(PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE, function (): ?View {
+            if (! request()->routeIs('filament.*.resources.*.create')) {
+                return null;
+            }
+
+            $panelId = Filament::getCurrentPanel()?->getId();
+            if (! in_array($panelId, ['admin', 'staff', 'homeowner'], true)) {
+                return null;
+            }
+
+            $path = trim(request()->path(), '/');
+            $fallbackPath = preg_replace('~/create$~', '', $path) ?: $panelId;
+            $backUrl = url('/'.$fallbackPath);
+            $referer = request()->headers->get('referer');
+            if (is_string($referer)) {
+                $parts = parse_url($referer);
+                $path = is_array($parts) ? ($parts['path'] ?? '') : '';
+                if (($parts['host'] ?? null) === request()->getHost()
+                    && str_starts_with($path, '/'.$panelId.'/')
+                    && $path !== request()->getPathInfo()) {
+                    $backUrl = url($path.(! empty($parts['query']) ? '?'.$parts['query'] : ''));
+                }
+            }
+
+            return view('filament.hooks.admin-back-link', compact('backUrl'));
+        });
         Field::configureUsing(fn ($field) => $field->translateLabel());
         Column::configureUsing(fn ($column) => $column->translateLabel());
-        Action::configureUsing(function (Action $action): Action {
-            $action->translateLabel();
-
-            return RecordActionIcons::action($action);
-        });
+        Action::configureUsing(fn (Action $action): Action => $action->translateLabel());
         Table::configureUsing(fn (Table $table) => $table->modifyUngroupedRecordActionsUsing(
             fn (Action $action) => RecordActionIcons::action($action),
         ));

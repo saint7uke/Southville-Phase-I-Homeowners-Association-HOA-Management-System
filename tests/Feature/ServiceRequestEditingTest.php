@@ -7,8 +7,11 @@ namespace Tests\Feature;
 use App\Actions\ServiceRequests\UpdateServiceRequest;
 use App\Filament\Resources\Certificates\Pages\CreateCertificate;
 use App\Filament\Resources\ServiceRequests\Pages\EditServiceRequest;
+use App\Filament\Resources\ServiceRequests\Pages\ListServiceRequests;
 use App\Models\AuditLog;
 use App\Models\Certificate;
+use App\Models\DuesObligation;
+use App\Models\DuesSetting;
 use App\Models\Homeowner;
 use App\Models\ServiceRequest;
 use App\Models\User;
@@ -115,6 +118,44 @@ final class ServiceRequestEditingTest extends TestCase
         Notification::assertSentToTimes($this->owner->user, WorkflowStatusChanged::class, 2);
         $this->assertSame(2, AuditLog::where('auditable_type', ServiceRequest::class)->where('auditable_id', $record->id)->where('action', 'ServiceRequest.updated')->where('user_id', $this->staff->id)->count());
         $this->assertDatabaseCount('certificates', 0);
+    }
+
+    public function test_staff_and_admin_can_approve_from_the_table_and_receive_success_feedback(): void
+    {
+        foreach ([[$this->staff, 'staff'], [$this->admin, 'admin']] as [$actor, $panel]) {
+            $record = $this->requestRecord('Processing', 'Certificate of Residency');
+            $this->login($actor, $panel);
+
+            Livewire::test(ListServiceRequests::class)
+                ->assertTableActionVisible('approve', $record)
+                ->callTableAction('approve', $record)
+                ->assertHasNoTableActionErrors()
+                ->assertNotified('Service Request Approved Successfully!')
+                ->assertTableActionHidden('approve', $record->fresh())
+                ->assertTableActionVisible('issueCertificate', $record->fresh());
+
+            $this->assertSame('Approved', $record->fresh()->status);
+            $this->assertSame($actor->id, $record->fresh()->approved_by);
+        }
+    }
+
+    public function test_table_approval_failure_shows_reason_without_success_or_status_change(): void
+    {
+        $setting = DuesSetting::create(['name' => 'Synthetic approval dues', 'amount' => '100.00', 'frequency' => 'Monthly', 'starts_on' => '2026-01-01', 'is_active' => true]);
+        DuesObligation::create(['homeowner_id' => $this->owner->id, 'dues_setting_id' => $setting->id,
+            'billing_year' => now()->year, 'billing_month' => now()->month, 'due_date' => today()->subDay(),
+            'amount_due' => '100.00', 'penalty_amount' => '0.00', 'amount_paid' => '0.00', 'status' => 'Overdue']);
+        $record = $this->requestRecord('Processing', 'Certificate of Residency');
+        $this->login($this->staff, 'staff');
+
+        Livewire::test(ListServiceRequests::class)
+            ->assertTableActionVisible('approve', $record)
+            ->callTableAction('approve', $record)
+            ->assertNotified('Request approval was not completed')
+            ->assertNotNotified('Service Request Approved Successfully!');
+
+        $this->assertSame('Processing', $record->fresh()->status);
+        $this->assertNull($record->fresh()->approved_at);
     }
 
     public function test_invalid_direct_approval_is_a_visible_field_error_and_preserves_entered_values(): void
@@ -241,6 +282,25 @@ final class ServiceRequestEditingTest extends TestCase
                 Notification::assertNothingSent();
             }
         }
+    }
+
+    public function test_residency_purpose_edits_keep_the_print_fit_check_and_roll_back_invalid_text(): void
+    {
+        $record = $this->requestRecord('Pending', 'Certificate of Residency');
+        $before = $record->fresh()->getAttributes();
+
+        try {
+            app(UpdateServiceRequest::class)->handle($record, [
+                'subject' => "Bank application\nwith extra line",
+                'details' => $record->details,
+                'status' => 'Pending',
+            ], $this->admin);
+            $this->fail('A multiline certificate purpose must be rejected on update.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('subject', $exception->errors());
+        }
+
+        $this->assertSame($before, $record->fresh()->getAttributes());
     }
 
     public function test_unauthorized_or_inactive_actors_cannot_save_through_the_action(): void

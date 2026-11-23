@@ -1,0 +1,18 @@
+.status, .hoa-status-chip { display: inline-flex; align-items: center; padding: .2rem .6rem; border: 1px solid transparent; border-radius: 999px; font-size: .82rem; font-weight: 750; line-height: 1.35; }
+.hoa-status-chip--success, .status--success { border-color: #86c99d; background: #e9f7ee; color: #17633a; }
+.hoa-status-chip--warning, .status--warning { border-color: #e7c46e; background: #fff6dc; color: #795400; }
+.hoa-status-chip--info, .status--info { border-color: #8ac6e8; background: #e9f5fc; color: #075985; }
+.hoa-status-chip--danger, .status--danger { border-color: #e7a1a9; background: #fff0f1; color: #982b36; }
+.hoa-status-chip--neutral, .status--neutral { border-color: #b9c2ca; background: #f0f2f4; color: #47515a; }
+@media (prefers-color-scheme: dark) {
+    .hoa-status-chip--success, .status--success { border-color: #34764b; background: #163b27; color: #b5e8c4; }
+    .hoa-status-chip--warning, .status--warning { border-color: #92712c; background: #453714; color: #f5d987; }
+    .hoa-status-chip--info, .status--info { border-color: #286c8f; background: #12384c; color: #a9ddf7; }
+    .hoa-status-chip--danger, .status--danger { border-color: #923c49; background: #451e25; color: #f2b7bf; }
+    .hoa-status-chip--neutral, .status--neutral { border-color: #58636c; background: #303941; color: #d1d7dc; }
+}
+.dark .hoa-status-chip--success, .dark .status--success { border-color: #34764b; background: #163b27; color: #b5e8c4; }
+.dark .hoa-status-chip--warning, .dark .status--warning { border-color: #92712c; background: #453714; color: #f5d987; }
+.dark .hoa-status-chip--info, .dark .status--info { border-color: #286c8f; background: #12384c; color: #a9ddf7; }
+.dark .hoa-status-chip--danger, .dark .status--danger { border-color: #923c49; background: #451e25; color: #f2b7bf; }
+.dark .hoa-status-chip--neutral, .dark .status--neutral { border-color: #58636c; background: #303941; color: #d1d7dc; }

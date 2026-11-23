@@ -31,7 +31,7 @@ final class RecordActionIcons
             $action->color(self::color($action));
         }
 
-        return $action->button()
+        return $action->iconButton()
             ->extraAttributes(fn (Action $action): array => [
                 'data-hoa-record-action' => 'true',
                 'data-hoa-record-tooltip' => e(trim(strip_tags((string) $action->getTooltip()))),
@@ -41,7 +41,7 @@ final class RecordActionIcons
 
     public static function group(ActionGroup $group): ActionGroup
     {
-        return $group->icon('heroicon-o-ellipsis-horizontal')->button()
+        return $group->icon('heroicon-o-ellipsis-horizontal')->iconButton()
             ->tooltip(fn (ActionGroup $group): string => self::label($group))
             ->extraAttributes(['data-hoa-record-action' => 'true', 'class' => 'hoa-system-action-button'], merge: true);
     }

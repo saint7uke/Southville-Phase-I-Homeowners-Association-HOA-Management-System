@@ -104,7 +104,7 @@ test('homeowner selection fills and generates the original Cash receipt inside C
     await expect(page.getByText('Payment Record Created Successfully!', { exact: true })).toBeVisible({ timeout: 60_000 });
     await page.goto('/admin/certificates');
     await expect(page.getByRole('link', { name: 'New document', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Monthly receipts', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Monthly Dues Receipt', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Document setup', exact: true }).click();
     const sourceLink = page.getByRole('link', { name: 'Review original Resibo Butaw', exact: true });
     const reference = await page.request.get(await sourceLink.getAttribute('href'));

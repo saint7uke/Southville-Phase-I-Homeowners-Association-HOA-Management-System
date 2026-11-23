@@ -8,7 +8,6 @@ use App\Filament\Homeowner\Resources\Announcements\Pages\ListAnnouncements;
 use App\Filament\Homeowner\Resources\Announcements\Pages\ViewAnnouncement;
 use App\Models\Announcement;
 use BackedEnum;
-use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Placeholder;
 use Filament\Resources\Resource;
@@ -66,7 +65,7 @@ final class AnnouncementResource extends Resource
                     ->options(array_combine(Announcement::CATEGORIES, Announcement::CATEGORIES)),
             ])
             ->defaultSort('published_at', 'desc')
-            ->recordActions([ViewAction::make()]);
+            ->recordActions([])->recordUrl(null);
     }
 
     public static function getEloquentQuery(): Builder

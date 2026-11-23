@@ -20,8 +20,8 @@ final class AnnouncementForm
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('title')->maxLength(180)->required()->columnSpanFull(),
-            Textarea::make('content')->rows(10)->maxLength(10000)->required()->columnSpanFull(),
+            TextInput::make('title')->maxLength(fn (?Announcement $record): int => max(255, mb_strlen((string) $record?->title)))->required()->columnSpanFull(),
+            Textarea::make('content')->rows(10)->maxLength(fn (?Announcement $record): int => max(255, mb_strlen((string) $record?->content)))->required()->columnSpanFull(),
             FileUpload::make('banner_image')
                 ->label(__('Banner image'))
                 ->disk('public')

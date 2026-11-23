@@ -74,7 +74,7 @@ test('Payments and Certificates print and download the same saved original month
     expect((await printable.body()).equals(bytes)).toBeTruthy();
     expect((await legacy.body()).equals(bytes)).toBeTruthy();
     await goto('/admin/certificates');
-    await page.getByRole('button', { name: 'Monthly receipts', exact: true }).click();
+    await page.getByRole('button', { name: 'Monthly Dues Receipt', exact: true }).click();
     const history = page.getByRole('dialog', { name: 'Saved monthly dues receipts', exact: true });
     await expect(history.locator('.fi-modal-window')).toBeVisible({ timeout: 30_000 });
     await history.getByRole('combobox', { name: /Monthly dues receipt/ }).click();

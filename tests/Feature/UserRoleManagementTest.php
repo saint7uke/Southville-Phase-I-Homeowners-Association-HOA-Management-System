@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Actions\Users\ChangeUserRole;
+use App\Actions\Users\RestoreUserAccount;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,6 +50,29 @@ final class UserRoleManagementTest extends TestCase
         $admin = $this->user('hoa_admin');
         $this->expectException(ValidationException::class);
         app(ChangeUserRole::class)->handle($admin, 'hoa_staff', $admin);
+    }
+
+    public function test_restoring_an_archived_account_does_not_reactivate_access_and_is_audited(): void
+    {
+        $admin = $this->user('hoa_admin');
+        $account = $this->user('homeowner');
+        $homeowner = $account->homeowner()->create([
+            'house_number' => '10', 'street' => 'Role Street', 'block' => '10', 'lot' => '10',
+            'phase' => 'Southville Phase I', 'residency_date' => '2020-01-01', 'ownership_type' => 'Owner', 'status' => 'Active',
+        ]);
+        $account->delete();
+        $this->actingAs($admin, 'admin');
+
+        $restored = app(RestoreUserAccount::class)->handle($account, $admin);
+
+        $this->assertFalse($restored->trashed());
+        $this->assertSame('Inactive', $restored->account_status);
+        $this->assertSame('Inactive', $homeowner->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['user_id' => $admin->id, 'action' => 'User.restored', 'auditable_id' => $account->id]);
+        $this->assertDatabaseHas('audit_logs', ['user_id' => $admin->id, 'action' => 'User.updated', 'auditable_id' => $account->id]);
+
+        $this->expectException(ValidationException::class);
+        app(RestoreUserAccount::class)->handle($restored, $admin);
     }
 
     private function user(string $role): User

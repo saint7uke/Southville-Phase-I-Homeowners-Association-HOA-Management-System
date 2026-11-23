@@ -13,7 +13,6 @@ use App\Support\PropertyIdentity;
 use App\Support\PropertyPhase;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\RestoreAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -83,7 +82,6 @@ class EditHomeowner extends EditRecord
                     Notification::make()->success()->title(__('Homeowner Property Phase Confirmed Successfully!'))->send();
                 }),
             DeleteAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
-            RestoreAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
         ];
     }
 }

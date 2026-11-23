@@ -47,6 +47,7 @@ final class EmailBrandingTest extends TestCase
             new Notice\WorkflowStatusChanged('complaint', 'SYNTHETIC', 'Under Review', '<script>unsafe()</script>'),
             new Notice\OperationalAlert('Synthetic alert', 'Synthetic event', url('/staff/complaints'), [], 'manage_complaints'),
             new Notice\CertificateIssued($certificate->id),
+            new Notice\CertificateReadyForPickup($certificate->id),
             new Notice\PaymentReviewCompleted(new Payment(['review_status' => 'Rejected', 'or_number' => 'SYNTHETIC', 'review_notes' => 'Synthetic reason'])),
             new Notice\PaymentReviewCompleted(new Payment(['review_status' => 'Approved', 'or_number' => 'SYNTHETIC'])),
             new Notice\WorkflowStatusChanged('service request', 'SYNTHETIC', 'Completed'),

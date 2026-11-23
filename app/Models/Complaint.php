@@ -82,13 +82,25 @@ final class Complaint extends Model
 
     protected static function booted(): void
     {
-        self::creating(fn (Complaint $complaint) => $complaint->ticket_number ??= 'CMP-'.now()->format('Y').'-'.Str::upper(Str::random(8)));
+        self::creating(function (Complaint $complaint): void {
+            $complaint->ticket_number ??= 'CMP-'.now()->format('Y').'-'.Str::upper(Str::random(8));
+            foreach (['subject', 'description'] as $field) {
+                if (mb_strlen((string) $complaint->{$field}) > 255) {
+                    throw ValidationException::withMessages([$field => __('Text must be 255 characters or fewer.')]);
+                }
+            }
+        });
         self::deleting(function (Complaint $complaint): void {
             if (in_array($complaint->status, ['Resolved', 'Rejected', 'Closed', 'Dismissed'], true)) {
                 throw ValidationException::withMessages(['status' => __('Finalized complaints cannot be deleted.')]);
             }
         });
         self::updating(function (Complaint $complaint): void {
+            foreach (['subject', 'description'] as $field) {
+                if ($complaint->isDirty($field) && mb_strlen((string) $complaint->{$field}) > 255) {
+                    throw ValidationException::withMessages([$field => __('Changed text must be 255 characters or fewer. Shorten this field before saving.')]);
+                }
+            }
             $from = (string) $complaint->getOriginal('status');
 
             if (in_array($from, ['Resolved', 'Rejected', 'Closed', 'Dismissed'], true)) {

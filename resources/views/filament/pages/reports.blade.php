@@ -95,8 +95,6 @@
                                     <button id="report-preview-{{ $report['slug'] }}" type="button" wire:click="previewReport('{{ $report['slug'] }}')" wire:loading.attr="disabled" wire:target="previewReport('{{ $report['slug'] }}')" class="hoa-reports__button hoa-reports__button--preview">
                                         @svg('heroicon-o-eye', '', ['aria-hidden' => 'true', 'style' => 'width:1.1rem;height:1.1rem'])<span wire:loading.remove wire:target="previewReport('{{ $report['slug'] }}')" data-i18n="Preview">{{ __('Preview') }}</span><span wire:loading wire:target="previewReport('{{ $report['slug'] }}')" data-i18n="Loading…">{{ __('Loading…') }}</span>
                                     </button>
-                                    <button type="button" wire:click="queueReport('{{ $report['slug'] }}', 'csv')" wire:loading.attr="disabled" class="hoa-reports__button hoa-reports__button--queue">@svg('heroicon-o-queue-list', '', ['aria-hidden' => 'true', 'style' => 'width:1.1rem;height:1.1rem'])<span data-i18n="Queue CSV">{{ __('Queue CSV') }}</span></button>
-                                    <button type="button" wire:click="queueReport('{{ $report['slug'] }}', 'xlsx')" wire:loading.attr="disabled" class="hoa-reports__button hoa-reports__button--queue">@svg('heroicon-o-queue-list', '', ['aria-hidden' => 'true', 'style' => 'width:1.1rem;height:1.1rem'])<span data-i18n="Queue XLSX">{{ __('Queue XLSX') }}</span></button>
                                 </div>
                             </td>
                         </tr>
@@ -119,18 +117,6 @@
             @endif
         </section>
 
-        <section class="hoa-reports__card" aria-labelledby="queued-exports-title" wire:poll.10s>
-            <header class="hoa-reports__card-header"><h2 id="queued-exports-title" class="hoa-reports__section-heading" data-i18n="My queued exports">{{ __('My queued exports') }}</h2><p class="hoa-reports__section-copy" data-i18n="Private CSV and XLSX files expire seven days after completion.">{{ __('Private CSV and XLSX files expire seven days after completion.') }}</p></header>
-            <div class="hoa-reports__scroll" role="region" aria-label="Recent queued exports" tabindex="0">
-                <table class="hoa-reports__table hoa-reports__table--compact"><caption class="sr-only" data-i18n="Your ten most recent queued exports">{{ __('Your ten most recent queued exports') }}</caption>
-                    <thead><tr><th data-i18n="Report">{{ __('Report') }}</th><th data-i18n="Format">{{ __('Format') }}</th><th data-i18n="Requested">{{ __('Requested') }}</th><th data-i18n="Status">{{ __('Status') }}</th><th data-i18n="File">{{ __('File') }}</th></tr></thead>
-                    <tbody>@forelse($recentExports as $export)<tr>
-                        <td>{{ app(\App\Services\Reporting\HoaReportCatalog::class)->definitions()[$export->report]['title'] ?? $export->report }}</td><td>{{ strtoupper($export->format) }}</td><td>{{ $export->created_at->format('M j, Y g:i A') }}</td><td>{{ $export->status }}</td>
-                        <td>@if($export->status === 'Completed' && ! $export->expires_at?->isPast())<a class="hoa-reports__link" href="{{ route($panel === 'staff' ? 'staff.reports.queued.download' : 'admin.reports.queued.download', $export) }}">Download {{ strtoupper($export->format) }}</a>@elseif($export->status === 'Failed')<span title="{{ $export->failure_reason }}"><span data-i18n="Failed">{{ __('Failed') }}</span></span>@else<span data-i18n="Not ready">{{ __('Not ready') }}</span>@endif</td>
-                    </tr>@empty<tr><td colspan="5" class="hoa-reports__empty"><span data-i18n="No queued exports yet.">{{ __('No queued exports yet.') }}</span></td></tr>@endforelse</tbody>
-                </table>
-            </div>
-        </section>
     </div>
 
     @if($previewSlug)

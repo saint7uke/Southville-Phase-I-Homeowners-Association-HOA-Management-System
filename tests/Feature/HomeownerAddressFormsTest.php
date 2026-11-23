@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Actions\Users\CreatePendingUser;
 use App\Filament\Resources\Homeowners\Pages\CreateHomeowner;
 use App\Filament\Resources\Homeowners\Pages\EditHomeowner;
+use App\Filament\Resources\Homeowners\Pages\ListHomeowners;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Models\DuesObligation;
 use App\Models\DuesSetting;
@@ -75,7 +76,7 @@ final class HomeownerAddressFormsTest extends TestCase
             'billing_year' => now()->year, 'billing_month' => now()->month, 'due_date' => today(),
             'amount_due' => '100.00', 'penalty_amount' => '0.00', 'amount_paid' => '0.00', 'status' => 'Pending',
         ]);
-        $snapshot = $obligation->property_snapshot;
+        $snapshot = $obligation->fresh()->property_snapshot;
 
         Livewire::test(EditHomeowner::class, ['record' => $owner->getRouteKey()])
             ->fillForm(['emergency_contact_name' => 'Updated Contact'])
@@ -242,6 +243,35 @@ final class HomeownerAddressFormsTest extends TestCase
         Livewire::test(CreateHomeowner::class)
             ->fillForm(['street' => '', 'block' => '', 'lot' => ''])
             ->call('create')->assertHasFormErrors(['phase_suffix' => 'required', 'block' => 'required', 'lot' => 'required']);
+    }
+
+    public function test_admin_can_reactivate_an_inactive_homeowner_from_the_homeowners_table(): void
+    {
+        $this->signIn();
+        $homeowner = $this->resident(['status' => 'Inactive']);
+        $homeowner->user->forceFill(['account_status' => 'Inactive'])->save();
+
+        Livewire::test(ListHomeowners::class)
+            ->assertTableActionVisible('activate', $homeowner)
+            ->assertTableActionHidden('deactivate', $homeowner)
+            ->assertTableActionDoesNotExist('view')
+            ->assertTableActionDoesNotExist('restore')
+            ->callTableAction('activate', $homeowner)
+            ->assertHasNoTableActionErrors()
+            ->assertNotified('Homeowner Activated Successfully!');
+
+        $this->assertSame('Active', $homeowner->fresh()->status);
+        $this->assertSame('Active', $homeowner->user->fresh()->account_status);
+    }
+
+    public function test_back_link_appears_on_create_pages_but_not_list_or_edit_pages(): void
+    {
+        $this->signIn();
+        $homeowner = $this->resident();
+
+        $this->get('/admin/homeowners/create')->assertOk()->assertSee('data-admin-back-link', false);
+        $this->get('/admin/homeowners')->assertOk()->assertDontSee('data-admin-back-link', false);
+        $this->get('/admin/homeowners/'.$homeowner->id.'/edit')->assertOk()->assertDontSee('data-admin-back-link', false);
     }
 
     public function test_unprivileged_homeowner_cannot_create_homeowners_or_users(): void

@@ -23,7 +23,7 @@ final class HomeownerBulkExportTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
-    public function test_admin_can_export_selected_homeowners(): void
+    public function test_homeowner_csv_export_is_not_offered(): void
     {
         $admin = User::factory()->create();
         $admin->assignRole('hoa_admin');
@@ -32,13 +32,9 @@ final class HomeownerBulkExportTest extends TestCase
         Filament::setCurrentPanel('admin');
         Livewire::actingAs($admin, 'admin')
             ->test(ListHomeowners::class)
-            ->callTableBulkAction('exportSelected', [$homeowner]);
+            ->assertDontSee('Export selected');
 
-        $this->assertDatabaseHas('audit_logs', [
-            'user_id' => $admin->id,
-            'panel' => 'admin',
-            'action' => 'Homeowner.selected_exported',
-        ]);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'Homeowner.selected_exported']);
     }
 
     public function test_homeowner_cannot_use_the_admin_bulk_export(): void

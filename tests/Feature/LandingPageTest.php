@@ -7,7 +7,9 @@ namespace Tests\Feature;
 use App\Models\Announcement;
 use App\Models\SystemSetting;
 use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -71,15 +73,23 @@ final class LandingPageTest extends TestCase
             ->assertDontSee('Scheduled notice');
     }
 
-    public function test_public_contact_form_records_valid_message_and_rejects_honeypot_submission(): void
+    public function test_contact_form_requires_a_resident_and_rejects_honeypot_submission(): void
     {
+        Notification::fake();
+        $this->post('/contact', [])->assertRedirect('/login');
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $resident = User::factory()->create(['email' => 'maria@example.test', 'account_status' => 'Active']);
+        $resident->assignRole('homeowner');
+        $resident->homeowner()->create(['phase' => 'Southville Phase I', 'phase_suffix' => 'A', 'block' => '1', 'lot' => '1',
+            'ownership_type' => 'Owner', 'status' => 'Active', 'residency_date' => '2020-01-01']);
+        $this->actingAs($resident);
         $this->post('/contact', [
             'name' => 'Maria Santos',
             'email' => 'maria@example.test',
             'phone' => '09171234567',
             'subject' => 'Office hours',
             'message' => 'May I confirm the office hours this Friday?',
-        ])->assertRedirect('/#contact');
+        ])->assertRedirect('/homeowner/my-concerns');
 
         $this->assertDatabaseHas('contact_messages', [
             'email' => 'maria@example.test',
@@ -96,14 +106,14 @@ final class LandingPageTest extends TestCase
         $this->assertDatabaseCount('contact_messages', 1);
     }
 
-    public function test_contact_api_returns_json_and_uses_the_same_validation_contract(): void
+    public function test_retired_public_contact_api_cannot_accept_messages(): void
     {
         $this->postJson('/api/contact', [
             'name' => 'Ana Reyes',
             'email' => 'ana@example.test',
             'subject' => 'Document inquiry',
             'message' => 'How can I request a certificate of residency?',
-        ])->assertCreated()->assertHeader('Location')->assertJsonStructure(['data' => ['message']]);
+        ])->assertForbidden();
 
         $this->postJson('/api/contact', [
             'name' => 'Bot',
@@ -111,7 +121,8 @@ final class LandingPageTest extends TestCase
             'subject' => 'Spam',
             'message' => 'Spam',
             'website' => 'https://spam.example',
-        ])->assertUnprocessable()->assertJsonValidationErrors('website');
+        ])->assertForbidden();
+        $this->assertDatabaseCount('contact_messages', 0);
     }
 
     public function test_public_branding_uses_settings_without_exposing_the_private_storage_path(): void

@@ -50,8 +50,8 @@ final class EditContactMessage extends EditRecord
             Action::make('sendReply')->label(__('Send email reply'))->icon('heroicon-o-paper-airplane')->color('success')
                 ->visible(fn (): bool => ! $this->record->trashed() && $this->record->status !== 'Closed')
                 ->schema([
-                    TextInput::make('subject')->default(fn (): string => 'Re: '.$this->record->subject.' ['.$this->record->reference.']')->required()->maxLength(200),
-                    Textarea::make('body')->label(__('Reply'))->required()->maxLength(10000)->rows(8),
+                    TextInput::make('subject')->default(fn (): string => mb_substr('Re: '.$this->record->subject.' ['.$this->record->reference.']', 0, 255))->required()->maxLength(255),
+                    Textarea::make('body')->label(__('Reply'))->required()->maxLength(255)->rows(8),
                     Hidden::make('idempotency_token')->default(fn (): string => (string) Str::uuid()),
                 ])->action(function (array $data): void {
                     try {
@@ -117,13 +117,6 @@ final class EditContactMessage extends EditRecord
                         app(ChangeContactMessageArchiveState::class)->archive($this->record, $this->actor());
                         ActionFeedback::success('Contact Inquiry Archived Successfully!');
                         $this->redirect(ContactMessageResource::getUrl());
-                    }),
-                Action::make('restore')->label(__('Restore'))->icon('heroicon-o-arrow-path')->requiresConfirmation()
-                    ->visible(fn (): bool => $this->record->trashed())
-                    ->action(function (): void {
-                        app(ChangeContactMessageArchiveState::class)->restore($this->record, $this->actor());
-                        $this->record->refresh();
-                        ActionFeedback::success('Contact Inquiry Restored Successfully!');
                     }),
             ])->label(__('Record actions'))->icon('heroicon-o-ellipsis-horizontal')->button()->outlined()->color('gray')
                 ->visible(fn (): bool => Filament::auth()->user()?->hasRole('hoa_admin') ?? false),

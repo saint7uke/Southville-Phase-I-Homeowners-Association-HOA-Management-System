@@ -8,14 +8,26 @@ use App\Models\Homeowner;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class PropertyIdentityMigrationTest extends TestCase
 {
-    use DatabaseMigrations;
+    use DatabaseTruncation {
+        truncateDatabaseTables as private truncateDisposableTables;
+    }
+
+    protected function truncateDatabaseTables(): void
+    {
+        RefreshDatabaseState::$migrated = false;
+        $this->truncateDisposableTables();
+        $this->beforeApplicationDestroyed(static function (): void {
+            RefreshDatabaseState::$migrated = false;
+        });
+    }
 
     public function test_populated_nullable_migration_preserves_accounts_memberships_and_legacy_keys(): void
     {
@@ -25,6 +37,9 @@ final class PropertyIdentityMigrationTest extends TestCase
         $owner = Homeowner::create(['user_id' => $user->id, 'house_number' => '12', 'street' => 'Test Street', 'phase' => 'Southville Phase I',
             'block' => '1', 'lot' => '2', 'ownership_type' => 'Owner', 'residency_date' => '2020-01-01', 'status' => 'Active']);
         $legacyKey = $owner->address_key;
+        // This is a populated pre-nullability schema fixture. Current directory
+        // synchronization intentionally leaves the obsolete house number blank.
+        DB::table('households')->update(['house_number' => '12']);
         $households = DB::table('households')->get()->toArray();
         $members = DB::table('household_members')->get()->toArray();
         $migration = require database_path('migrations/2026_10_20_000006_add_confirmed_property_identity.php');

@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Services\CertificateDuesEligibility;
 use App\Services\ServiceRequestWorkflow;
 use App\Support\OperationalAccess;
+use App\Support\TextContentLimit;
+use App\Validation\ServiceRequestSubmissionValidator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -30,12 +32,12 @@ final class UpdateServiceRequest
             $locked = ServiceRequest::query()->lockForUpdate()->findOrFail($request->id);
             Gate::forUser($actor)->authorize('update', $locked);
             foreach (['subject', 'details', 'admin_remarks'] as $field) {
-                if (isset($data[$field]) && is_string($data[$field])) {
+                if (isset($data[$field]) && is_string($data[$field]) && $data[$field] !== (string) $locked->{$field}) {
                     $data[$field] = trim($data[$field]);
                 }
             }
             $validated = Validator::make($data, [
-                'subject' => ['required', 'string', 'max:160'], 'details' => ['required', 'string', 'max:3000'],
+                'subject' => ['required', 'string', TextContentLimit::rule($data['subject'] ?? null, $locked->subject)], 'details' => ['required', 'string', TextContentLimit::rule($data['details'] ?? null, $locked->details)],
                 'status' => ['required', Rule::in(ServiceRequestWorkflow::statuses())],
                 'admin_remarks' => ['required_if:status,Rejected', 'nullable', 'string', 'max:3000'], 'handled_by' => ['nullable', 'integer'],
                 'request_type' => ['sometimes', Rule::in([$locked->request_type])],
@@ -44,6 +46,9 @@ final class UpdateServiceRequest
                 'processed_at' => ['prohibited'], 'approved_at' => ['prohibited'], 'completed_at' => ['prohibited'],
                 'cohabitant_one' => ['prohibited'], 'cohabitant_two' => ['prohibited'], 'address_snapshot' => ['prohibited'],
             ])->validate();
+            if ($locked->request_type === 'Certificate of Residency') {
+                app(ServiceRequestSubmissionValidator::class)->assertResidencyPurposeFits($validated['subject']);
+            }
             app(ServiceRequestWorkflow::class)->assertEditableStatus($locked, $validated['status']);
             if ($locked->status !== 'Approved' && $validated['status'] === 'Approved'
                 && app(ServiceRequestWorkflow::class)->isCertificateRequest($locked)) {

@@ -6,11 +6,7 @@
                 'reopen_reason' => ['label' => __('Reopen reason'), 'icon' => 'heroicon-o-arrow-uturn-left', 'class' => 'border-s-amber-500'],
                 default => ['label' => __('Internal note'), 'icon' => 'heroicon-o-pencil-square', 'class' => 'border-s-gray-400'],
             };
-            $deliveryClass = match ($activity->delivery_status) {
-                'Sent' => 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300',
-                'Failed' => 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
-                default => 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-            };
+            $deliveryClass = \App\Support\StatusColor::cssClass($activity->delivery_status ?? 'Queued');
         @endphp
         <article class="rounded-lg border border-s-4 border-gray-200 p-4 dark:border-gray-700 {{ $appearance['class'] }}">
             <div class="flex flex-wrap items-start justify-between gap-2">
@@ -24,7 +20,7 @@
             @if($activity->subject)<p class="mt-3 break-words font-medium">{{ $activity->subject }}</p>@endif
             <p class="mt-2 whitespace-pre-wrap break-words leading-6">{{ $activity->body }}</p>
             @if($activity->type === 'outbound_reply')
-                <p class="mt-3 text-sm">{{ __('Delivery') }}: <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold {{ $deliveryClass }}">{{ __($activity->delivery_status ?? 'Queued') }}</span></p>
+                <p class="mt-3 text-sm">{{ __('Delivery') }}: <span class="hoa-status-chip {{ $deliveryClass }}">{{ __($activity->delivery_status ?? 'Queued') }}</span></p>
             @endif
         </article>
     @empty

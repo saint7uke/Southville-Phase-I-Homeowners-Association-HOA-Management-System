@@ -6,11 +6,11 @@ namespace App\Filament\Resources\Users\Tables;
 
 use App\Enums\UserAccountStatus;
 use App\Models\User;
+use App\Support\StatusColor;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -28,12 +28,8 @@ final class UsersTable
             TextColumn::make('full_name')->label(__('Name'))->tooltip(__('Name and Actions always remain visible.'))->searchable(['first_name', 'last_name']),
             TextColumn::make('email')->searchable()->copyable()->toggleable(),
             TextColumn::make('roles.name')->label(__('Role'))->badge()->toggleable(),
-            TextColumn::make('account_status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->label(__('Account status'))->badge()->toggleable(),
+            TextColumn::make('account_status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->label(__('Account status'))->badge()->color(fn ($state): string => StatusColor::filament($state))->toggleable(),
             TextColumn::make('contact_number')->label(__('Contact'))->toggleable(),
-            TextColumn::make('last_login_at')->label(__('Last login'))->dateTime()->sortable()->placeholder(__('Never'))->toggleable(),
-            TextColumn::make('last_login_ip')->label(__('Last IP'))->toggleable(),
-            TextColumn::make('last_login_panel')->label(__('Last panel'))->badge()->placeholder(__('None'))->toggleable(),
-            TextColumn::make('created_at')->label(__('Registered'))->dateTime()->sortable()->toggleable(),
         ])->columnManager()->columnManagerTriggerAction(fn (Action $action) => $action->tooltip(__('Name and Actions always remain visible.')))->deferColumnManager()->persistColumnsInSession(false)->defaultSort('created_at', 'desc')->filters([
             SelectFilter::make('role')->label(__('Role'))->placeholder(__('All Roles'))->options(['hoa_admin' => __('Admin'), 'hoa_staff' => __('HOA Staff'), 'homeowner' => __('Homeowner')])->query(fn ($query, array $data) => $query->when($data['value'] ?? null, fn ($query, $role) => $query->whereHas('roles', fn ($roles) => $roles->where('name', $role)->where('guard_name', 'web')))),
             SelectFilter::make('account_status')->options(UserAccountStatus::options()),
@@ -64,6 +60,8 @@ final class UsersTable
                         ->send();
                 }),
             EditAction::make()->button()->tooltip(__('Edit')),
-        ])->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make(), RestoreBulkAction::make()])]);
+        ])->toolbarActions([BulkActionGroup::make([
+            DeleteBulkAction::make(),
+        ])]);
     }
 }

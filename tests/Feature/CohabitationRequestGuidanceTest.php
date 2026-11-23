@@ -169,7 +169,7 @@ final class CohabitationRequestGuidanceTest extends TestCase
         $this->assertDatabaseCount('certificates', 0);
     }
 
-    public function test_manager_table_only_offers_preparation_after_approval_and_keeps_approved_residency_drafts(): void
+    public function test_manager_table_only_offers_preparation_after_approval_without_a_premature_preview_action(): void
     {
         $requests = collect(['Pending', 'Processing', 'Approved', 'Rejected', 'Completed'])->mapWithKeys(fn (string $status) => [$status => $this->serviceRequest($status)]);
         $residency = $this->serviceRequest('Approved', 'Certificate of Residency');
@@ -178,7 +178,6 @@ final class CohabitationRequestGuidanceTest extends TestCase
             Filament::setCurrentPanel($panel);
             $page = Livewire::test(ListServiceRequests::class);
             foreach ($requests as $status => $request) {
-                $page->assertTableActionHidden('draftPreview', $request);
                 if ($status === 'Approved') {
                     $page->assertTableActionVisible('issueCertificate', $request)
                         ->assertTableActionHasLabel('issueCertificate', 'Prepare certificate', $request)
@@ -187,22 +186,20 @@ final class CohabitationRequestGuidanceTest extends TestCase
                     $page->assertTableActionHidden('issueCertificate', $request);
                 }
             }
-            $page->assertTableActionVisible('draftPreview', $residency)
-                ->assertTableActionHasUrl('draftPreview', route('service-requests.draft', $residency), $residency);
+            $page->assertDontSee('Preview draft PDF')
+                ->assertTableActionVisible('issueCertificate', $residency)
+                ->assertTableActionHasLabel('issueCertificate', 'Prepare certificate', $residency);
         }
     }
 
-    public function test_homeowner_table_hides_cohabitation_drafts_but_keeps_approved_residency_previews(): void
+    public function test_homeowner_table_does_not_offer_draft_preview_actions(): void
     {
         $requests = collect(['Pending', 'Processing', 'Approved', 'Rejected', 'Completed'])->map(fn (string $status) => $this->serviceRequest($status));
         $residency = $this->serviceRequest('Approved', 'Certificate of Residency');
         $this->login($this->resident, 'homeowner');
         Filament::setCurrentPanel('homeowner');
         $page = Livewire::test(HomeownerRequests::class);
-        foreach ($requests as $request) {
-            $page->assertTableActionHidden('draftPreview', $request);
-        }
-        $page->assertTableActionHidden('draftPreview', $residency);
+        $page->assertDontSee('Preview draft PDF');
     }
 
     public function test_homeowner_request_details_show_guidance_without_certificate_file_actions(): void
@@ -267,14 +264,12 @@ final class CohabitationRequestGuidanceTest extends TestCase
         file_put_contents($directory.'/'.$name.'.html', $html, LOCK_EX);
     }
 
-    public function test_residency_draft_still_returns_a_private_pdf_without_issuing(): void
+    public function test_approved_residency_request_url_redirects_to_preparation_instead_of_returning_a_premature_draft(): void
     {
-        $this->confirmUploadedSource();
         $request = $this->serviceRequest('Approved', 'Certificate of Residency');
         $this->login($this->admin, 'admin');
-        $response = $this->get(route('service-requests.draft', $request))->assertOk()
-            ->assertHeader('Content-Type', 'application/pdf')->assertHeader('Cache-Control', 'no-store, private');
-        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->get(route('service-requests.draft', $request))->assertRedirect(CertificateResource::getUrl('create', ['request' => $request->id], panel: 'admin'))
+            ->assertHeader('Cache-Control', 'no-store, private');
         $this->assertDatabaseCount('certificates', 0);
         $this->assertDatabaseCount('certificate_previews', 0);
         $this->assertSame('Approved', $request->fresh()->status);

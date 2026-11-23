@@ -31,7 +31,7 @@ final class RecordActionIconsTest extends TestCase
     public function test_native_actions_keep_labels_confirmations_and_disabled_state(): void
     {
         $action = RecordActionIcons::action(Action::make('approve')->label('Approve')->color('success')->disabled()->requiresConfirmation());
-        $this->assertFalse($action->isIconButton());
+        $this->assertTrue($action->isIconButton());
         $this->assertSame('Approve', $action->getLabel());
         $this->assertSame('Approve', $action->getTooltip());
         $this->assertSame('heroicon-o-check-circle', $action->getIcon());
@@ -61,7 +61,7 @@ final class RecordActionIconsTest extends TestCase
     {
         $child = Action::make('archive')->label('Archive');
         $group = RecordActionIcons::group(ActionGroup::make([$child])->label('More actions'));
-        $this->assertFalse($group->isIconButton());
+        $this->assertTrue($group->isIconButton());
         $this->assertFalse($child->isIconButton());
         $this->assertSame('Archive', $child->getLabel());
         $action = RecordActionIcons::action(Action::make('receiptSetup')->tooltip('Contact the administrator.'));
@@ -97,10 +97,12 @@ final class RecordActionIconsTest extends TestCase
         $html = Blade::render('<x-record-icon :label="__(\'View details\')" label-key="View details" />');
         $this->assertStringContainsString('aria-label="Tingnan ang mga detalye"', $html);
         $this->assertStringContainsString('data-i18n-aria-label="View details"', $html);
-        $this->assertStringContainsString('data-i18n="View details" >Tingnan ang mga detalye</span>', $html);
+        $this->assertStringContainsString('class="sr-only"', $html);
+        $this->assertStringContainsString('data-i18n="View details"', $html);
+        $this->assertStringContainsString('Tingnan ang mga detalye</span>', $html);
     }
 
-    public function test_admin_and_staff_record_rows_keep_visible_labels_and_create_controls(): void
+    public function test_admin_and_staff_record_rows_are_icon_only_while_primary_actions_stay_labeled(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         Notification::fake();
@@ -112,8 +114,9 @@ final class RecordActionIconsTest extends TestCase
             $this->actingAs($user, $panel);
             $page = Livewire::test(Households::class)->assertSuccessful()->instance();
             foreach ($page->getTable()->getRecordActions() as $action) {
-                $this->assertFalse($action->isIconButton());
+                $this->assertTrue($action->isIconButton());
                 $this->assertNotEmpty($action->getLabel());
+                $this->assertNotEmpty($action->getTooltip());
             }
         }
         Filament::setCurrentPanel(Filament::getPanel('admin'));
@@ -121,14 +124,14 @@ final class RecordActionIconsTest extends TestCase
         $this->actingAs($admin, 'admin');
         $page = Livewire::test(Projects::class)->assertSuccessful()->instance();
         foreach ($page->getTable()->getRecordActions() as $action) {
-            $this->assertFalse($action->isIconButton());
+            $this->assertTrue($action->isIconButton());
         }
         foreach ($page->getCachedHeaderActions() as $action) {
             $this->assertFalse($action->isIconButton());
         }
         $page = Livewire::test(EditUser::class, ['record' => $admin->getRouteKey()])->assertSuccessful()->instance();
         foreach ($page->getCachedHeaderActions() as $action) {
-            $this->assertFalse($action->isIconButton());
+            $this->assertTrue($action->isIconButton());
         }
     }
 }

@@ -52,15 +52,6 @@ class EditPayment extends EditRecord
                     ActionFeedback::success('Payment Record Archived Successfully!');
                     $this->redirect(PaymentResource::getUrl());
                 }),
-            Action::make('restorePayment')->label(__('Restore'))->requiresConfirmation()
-                ->visible(fn (): bool => $this->record->trashed() && Filament::getCurrentPanel()?->getId() === 'admin')
-                ->action(function (): void {
-                    $actor = app(AuthenticatedActor::class)->user();
-                    abort_unless($actor instanceof User, 403);
-                    app(ChangePaymentDeletionState::class)->restore($this->record, $actor);
-                    $this->record->refresh();
-                    ActionFeedback::success('Payment Record Restored Successfully!');
-                }),
         ];
     }
 

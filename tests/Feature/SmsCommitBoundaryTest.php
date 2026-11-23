@@ -8,7 +8,8 @@ use App\Jobs\DeliverSmsBatch;
 use App\Models\SmsBatch;
 use App\Models\SystemSetting;
 use App\Services\Sms\WorkflowSms;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -16,7 +17,22 @@ use Tests\TestCase;
 
 final class SmsCommitBoundaryTest extends TestCase
 {
-    use DatabaseMigrations;
+    use DatabaseTruncation {
+        truncateDatabaseTables as private truncateDisposableTables;
+    }
+
+    protected function truncateDatabaseTables(): void
+    {
+        // Exercise real commit callbacks without reversing irreversible history
+        // migrations during fixture cleanup. tests/bootstrap guards this DB.
+        // A previous RefreshDatabase case may retain its migrated flag while
+        // this case gets a new :memory: PDO, so recreate rather than trust it.
+        RefreshDatabaseState::$migrated = false;
+        $this->truncateDisposableTables();
+        $this->beforeApplicationDestroyed(static function (): void {
+            RefreshDatabaseState::$migrated = false;
+        });
+    }
 
     public function test_dispatch_occurs_only_after_commit_and_uses_dedicated_queue(): void
     {

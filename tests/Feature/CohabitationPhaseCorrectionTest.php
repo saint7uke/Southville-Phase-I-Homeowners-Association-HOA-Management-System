@@ -160,7 +160,7 @@ final class CohabitationPhaseCorrectionTest extends TestCase
         config(['certificates.cohabitation_source_directory' => $currentDirectory.'/history/phase-only-20261021']);
         $source = app(CohabitationCertificateSource::class);
         $oldTemplate = $source->confirm(['reviewed' => true, 'confirmed' => true, 'note' => 'ISOLATED TEST ONLY: approval of the archived phase-only version.'], $this->admin);
-        $oldAttributes = $oldTemplate->getAttributes();
+        $oldAttributes = $oldTemplate->fresh()->getAttributes();
         $previews = app(ResidencyCertificatePreviews::class);
         $token = $previews->prepare($this->data, $this->admin);
         $oldCertificate = app(IssueCertificate::class)->handle([...$this->data, 'preview_token' => $token], $this->admin);

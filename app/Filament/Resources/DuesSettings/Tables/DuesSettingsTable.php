@@ -41,7 +41,6 @@ class DuesSettingsTable
                 TextColumn::make('ends_on')->date('M d, Y')->placeholder(__('Ongoing'))->sortable(),
                 IconColumn::make('is_active')
                     ->boolean(),
-                TextColumn::make('creator.full_name')->label(__('Created by'))->placeholder(__('Legacy record')),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

@@ -64,22 +64,6 @@ final class MyConcerns extends Page
         ];
     }
 
-    public function viewConcernAction(): Action
-    {
-        return Action::make('viewConcern')->label(__('View details'))
-            ->modalHeading(new HtmlString('<span data-i18n="View details">'.e(__('View details')).'</span>'))->modalWidth('2xl')
-            ->mountUsing(function (array $arguments): void {
-                abort_unless(is_string($arguments['concern'] ?? null), 404);
-                app(ResidentConcerns::class)->detail(Filament::auth()->user(), (string) ($arguments['concern'] ?? ''));
-            })
-            ->modalContent(fn (array $arguments) => view('filament.homeowner.concern-details', [
-                'detail' => app(ResidentConcerns::class)->detail(Filament::auth()->user(), (string) ($arguments['concern'] ?? '')),
-            ]))
-            ->modalSubmitAction(false)->modalCancelActionLabel(__('Close'))
-            ->modalCancelAction(fn (Action $action) => $action->label(new HtmlString('<span data-i18n="Close">'.e(__('Close')).'</span>')))
-            ->stickyModalHeader()->stickyModalFooter()->closeModalByEscaping()->modalAutofocus();
-    }
-
     protected function getHeaderActions(): array
     {
         return [Action::make('submitConcern')->label(new HtmlString('<span data-i18n="Submit Concern">'.e(__('Submit Concern')).'</span>'))->modalWidth('2xl')->schema([
@@ -90,8 +74,8 @@ final class MyConcerns extends Page
             TextInput::make('category_other')->label(__('Please Specify'))->maxLength(160)
                 ->visible(fn (Get $get) => $get('kind') === 'Complaint' && $get('category') === 'Others')
                 ->required(fn (Get $get) => $get('kind') === 'Complaint' && $get('category') === 'Others'),
-            TextInput::make('subject')->maxLength(160)->visible(fn (Get $get) => $get('kind') === 'Inquiry')->required(fn (Get $get) => $get('kind') === 'Inquiry'),
-            Textarea::make('message')->label(__('Description'))->required()->minLength(fn (Get $get) => $get('kind') === 'Complaint' ? 20 : 1)->maxLength(5000),
+            TextInput::make('subject')->maxLength(255)->visible(fn (Get $get) => $get('kind') === 'Inquiry')->required(fn (Get $get) => $get('kind') === 'Inquiry'),
+            Textarea::make('message')->label(__('Description'))->required()->minLength(fn (Get $get) => $get('kind') === 'Complaint' ? 20 : 1)->maxLength(255),
             FileUpload::make('attachments')->label(__('Supporting attachments'))->visible(fn (Get $get) => $get('kind') === 'Complaint')
                 ->multiple()->maxFiles(3)->storeFiles(false)->acceptedFileTypes(CaseAttachmentRules::MIME_TYPES)->maxSize(5120),
         ])->action(function (array $data): void {

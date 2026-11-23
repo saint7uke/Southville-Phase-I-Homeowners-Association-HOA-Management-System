@@ -3,19 +3,24 @@
 namespace App\Filament\Resources\Complaints\Tables;
 
 use App\Filament\Resources\Complaints\Actions\ReopenComplaintAction;
+use App\Models\Complaint;
+use App\Support\StatusColor;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\RestoreBulkAction;
-use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Filament as FilamentFacade;
+use Illuminate\Support\Facades\Gate;
 
 class ComplaintsTable
 {
@@ -31,11 +36,13 @@ class ComplaintsTable
                 TextColumn::make('subject')
                     ->searchable(),
                 TextColumn::make('category')
-                    ->badge(),
+                    ->badge()
+                    ->color(fn ($state): string => StatusColor::categoryFilament($state)),
                 TextColumn::make('priority')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))
-                    ->badge(),
+                    ->badge()
+                    ->color(fn ($state): string => StatusColor::priorityFilament($state)),
                 TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))
-                    ->badge(),
+                    ->badge()->color(fn ($state): string => StatusColor::filament($state)),
                 TextColumn::make('handler.full_name')
                     ->label(__('Assigned staff'))
                     ->sortable(),
@@ -68,14 +75,35 @@ class ComplaintsTable
                 TrashedFilter::make()->visible(fn (): bool => Filament::auth()->user()?->hasRole('hoa_admin') ?? false),
             ])
             ->recordActions([
-                ViewAction::make(),
                 EditAction::make(),
                 ReopenComplaintAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
+                    BulkAction::make('archiveSelected')->label(__('Archive selected'))->color('danger')->requiresConfirmation()
+                        ->modalDescription(__('Only complaints that are still Pending or Under Review can be archived. Other selected records will be reported as failed.'))
+                        ->action(function (Collection $records): void {
+                            $actor = FilamentFacade::auth()->user();
+                            abort_unless($actor !== null, 403);
+                            $archived = 0;
+                            $failed = 0;
+                            foreach ($records as $record) {
+                                try {
+                                    DB::transaction(function () use ($record, $actor): void {
+                                        $complaint = Complaint::query()->lockForUpdate()->findOrFail($record->id);
+                                        Gate::forUser($actor)->authorize('delete', $complaint);
+                                        $complaint->delete();
+                                    });
+                                    $archived++;
+                                } catch (\Throwable $exception) {
+                                    report($exception);
+                                    $failed++;
+                                }
+                            }
+                            Notification::make()->status($archived > 0 && $failed === 0 ? 'success' : ($archived > 0 ? 'warning' : 'danger'))
+                                ->title(__('Complaint archive results'))
+                                ->body(__(':archived archived; :failed could not be archived. Finalized or unauthorized complaints are left unchanged.', compact('archived', 'failed')))->send();
+                        }),
                 ])->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
             ]);
     }

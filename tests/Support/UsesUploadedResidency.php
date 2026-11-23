@@ -9,7 +9,6 @@ use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Services\CertificateTemplates;
 use App\Services\ResidencyCertificatePreviews;
-use Illuminate\Support\Str;
 
 trait UsesUploadedResidency
 {
@@ -50,7 +49,7 @@ trait UsesUploadedResidency
         $token = null;
         if ($request->request_type === 'Certificate of Residency') {
             $this->confirmUploadedSource();
-            $purpose ??= Str::limit((string) $request->details, 255, '');
+            $purpose ??= $request->subject;
             $token = app(ResidencyCertificatePreviews::class)->prepare(['homeowner_id' => $request->homeowner_id, 'purpose' => $purpose], $actor, $request->id);
         }
 

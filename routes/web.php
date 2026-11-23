@@ -4,7 +4,6 @@ use App\Http\Controllers\Admin\AuditLogExportController;
 use App\Http\Controllers\Admin\HoaReportController;
 use App\Http\Controllers\Admin\HouseholdExportController;
 use App\Http\Controllers\Admin\PaymentExportController;
-use App\Http\Controllers\Admin\QueuedReportDownloadController;
 use App\Http\Controllers\BrandingLogoController;
 use App\Http\Controllers\ButawReceiptController;
 use App\Http\Controllers\CaseAttachmentController;
@@ -34,6 +33,7 @@ use App\Http\Controllers\Portal\RegisterController;
 use App\Http\Controllers\Portal\RegistrationStatusController;
 use App\Http\Controllers\Portal\ServiceRequestController;
 use App\Http\Controllers\ProjectImageController;
+use App\Http\Controllers\RbiPdfController;
 use App\Http\Controllers\SmsVerificationController;
 use App\Http\Controllers\UnifiedLoginController;
 use App\Http\Controllers\VerificationDocumentController;
@@ -161,16 +161,20 @@ Route::get('/case-attachments/{caseAttachment}/preview', [CaseAttachmentControll
     ->name('case-attachments.preview');
 
 Route::middleware('account.active')->group(function (): void {
+    Route::get('/rbi/households/{household}/form-a.pdf', [RbiPdfController::class, 'formA'])
+        ->middleware(['auth:admin,staff,web', 'throttle:20,1'])->name('rbi.form-a.pdf');
+    Route::get('/admin/rbi/members/{member}/form-b.pdf', [RbiPdfController::class, 'formB'])
+        ->middleware(['auth:admin', 'role:hoa_admin', 'permission:manage_homeowners', 'throttle:20,1'])->name('admin.rbi.form-b.pdf');
+    Route::get('/admin/rbi/snapshots/{snapshot}/form-c.pdf', [RbiPdfController::class, 'formC'])
+        ->middleware(['auth:admin', 'role:hoa_admin', 'permission:manage_homeowners', 'throttle:20,1'])->name('admin.rbi.form-c.pdf');
     Route::get('/admin/households/{household}/summary.{format}', HouseholdExportController::class)
         ->middleware(['auth:admin', 'role:hoa_admin', 'permission:manage_homeowners', 'throttle:20,1'])
         ->whereIn('format', ['pdf', 'xlsx'])->name('admin.households.export');
     Route::get('/admin/reports/payments.xlsx', PaymentExportController::class)->middleware(['auth:admin,staff,web', 'role:hoa_admin', 'permission:export_reports', 'throttle:5,1'])->name('admin.reports.payments');
     Route::get('/admin/reports/audit-logs.csv', AuditLogExportController::class)->middleware(['auth:admin,staff,web', 'role:hoa_admin', 'permission:view_audit_logs', 'throttle:5,1'])->name('admin.reports.audit-logs');
-    Route::get('/admin/reports/queued/{reportExport}', QueuedReportDownloadController::class)->middleware(['auth:admin,staff,web', 'role:hoa_admin', 'permission:export_reports', 'throttle:10,1'])->name('admin.reports.queued.download');
     Route::get('/admin/reports/{report}.{format}', HoaReportController::class)->middleware(['auth:admin,staff,web', 'role:hoa_admin', 'permission:export_reports', 'throttle:5,1'])->whereIn('format', ['csv', 'xlsx', 'pdf'])->name('admin.reports.download');
     Route::get('/admin/reports/{report}/preview', HoaReportController::class)->middleware(['auth:admin,staff,web', 'role:hoa_admin', 'permission:export_reports', 'throttle:10,1'])->name('admin.reports.preview');
     Route::get('/staff/reports/payments.xlsx', PaymentExportController::class)->middleware(['auth:staff,admin,web', 'role:hoa_staff', 'permission:export_reports', 'throttle:5,1'])->name('staff.reports.payments');
-    Route::get('/staff/reports/queued/{reportExport}', QueuedReportDownloadController::class)->middleware(['auth:staff,admin,web', 'role:hoa_staff', 'permission:export_reports', 'throttle:10,1'])->name('staff.reports.queued.download');
     Route::get('/staff/reports/{report}.{format}', HoaReportController::class)->middleware(['auth:staff,admin,web', 'role:hoa_staff', 'permission:export_reports', 'throttle:5,1'])->whereIn('format', ['csv', 'xlsx', 'pdf'])->name('staff.reports.download');
     Route::get('/staff/reports/{report}/preview', HoaReportController::class)->middleware(['auth:staff,admin,web', 'role:hoa_staff', 'permission:export_reports', 'throttle:10,1'])->name('staff.reports.preview');
 });

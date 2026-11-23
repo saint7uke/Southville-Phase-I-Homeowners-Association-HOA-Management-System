@@ -1,6 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFeedbackQueue, requestFeedback } from '../../resources/js/alert-policy.js';
+import { createFeedbackQueue, requestFeedback, feedbackTarget, acknowledgeNotification } from '../../resources/js/alert-policy.js';
+
+test('cancelled notification dismissal is handled once without retrying business actions', async () => {
+    for (const cancel of [() => { throw new Error('component disappeared'); }, () => Promise.reject(new Error('navigation cancelled'))]) {
+        let calls = 0;
+        assert.equal(await acknowledgeNotification(() => { calls++; return cancel(); }), false);
+        assert.equal(calls, 1);
+    }
+    assert.equal(await acknowledgeNotification(() => Promise.resolve()), true);
+});
+
+test('success feedback survives an unmounting form while errors retain its focus trap', () => {
+    const dialog = { synthetic: true };
+    assert.equal(feedbackTarget({ level: 'success' }, dialog), undefined);
+    for (const level of ['error', 'danger', 'warning', 'info']) {
+        assert.equal(feedbackTarget({ level }, dialog), dialog);
+    }
+    assert.equal(feedbackTarget({ level: 'error' }, undefined), undefined);
+});
 
 test('request errors do not reveal exception bodies or claim success', () => {
     for (const status of [400, 401, 403, 404, 419, 422, 429, 500, 503, 0]) {

@@ -4,7 +4,7 @@
     <dl class="grid gap-3 sm:grid-cols-2">
         <div><dt data-i18n="Type">{{ __('Type') }}</dt><dd data-i18n="{{ $complaint ? 'Complaint' : 'Inquiry' }}">{{ __($complaint ? 'Complaint' : 'Inquiry') }}</dd></div>
         <div><dt data-i18n="Reference">{{ __('Reference') }}</dt><dd>{{ $complaint ? $detail->ticket_number : $detail->reference }}</dd></div>
-        <div><dt data-i18n="Status">{{ __('Status') }}</dt><dd data-i18n="{{ $detail->status }}">{{ __($detail->status) }}</dd></div>
+        <div><dt data-i18n="Status">{{ __('Status') }}</dt><dd><span class="hoa-status-chip {{ \App\Support\StatusColor::cssClass($detail->status) }}" data-i18n="{{ $detail->status }}">{{ __($detail->status) }}</span></dd></div>
         <div><dt data-i18n="Submitted">{{ __('Submitted') }}</dt><dd>{{ $detail->created_at->format('M d, Y g:i A') }}</dd></div>
     </dl>
     <h3 class="font-semibold" data-i18n="Description">{{ __('Description') }}</h3>

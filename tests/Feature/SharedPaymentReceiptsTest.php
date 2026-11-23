@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Actions\Payments\RecordPayment;
+use App\Filament\Homeowner\Resources\Payments\Pages\ListPayments as HomeownerListPayments;
 use App\Filament\Resources\Certificates\Pages\CreateCertificate;
 use App\Filament\Resources\Certificates\Pages\ListCertificates;
+use App\Filament\Resources\Payments\Actions\ReceiptActions;
 use App\Filament\Resources\Payments\Pages\ListPayments;
 use App\Models\DuesObligation;
 use App\Models\DuesSetting;
@@ -30,6 +32,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Mockery;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -72,6 +75,25 @@ final class SharedPaymentReceiptsTest extends TestCase
         $this->assertSame($before, $payment->duesObligation->fresh()->getAttributes());
     }
 
+    public function test_admin_payment_table_hides_method_and_transaction_reference_columns(): void
+    {
+        $this->login($this->admin, 'admin');
+        Filament::setCurrentPanel('admin');
+
+        Livewire::test(ListPayments::class)
+            ->assertTableColumnHidden('payment_method')
+            ->assertTableColumnHidden('transaction_reference');
+
+        $staff = User::factory()->create(['account_status' => 'Active']);
+        $staff->assignRole('hoa_staff');
+        $this->login($staff, 'staff');
+        Filament::setCurrentPanel('staff');
+
+        Livewire::test(ListPayments::class)
+            ->assertTableColumnVisible('payment_method')
+            ->assertTableColumnVisible('transaction_reference');
+    }
+
     public function test_latest_selection_uses_timestamp_then_id_and_history_keeps_older_files(): void
     {
         $payment = $this->payment();
@@ -88,6 +110,26 @@ final class SharedPaymentReceiptsTest extends TestCase
             ->assertSchemaComponentExists('document_id', null, fn ($field) => str_contains($field->getOptions()[$latest->id], 'Current receipt')
                 && str_contains($field->getOptions()[$first->id], 'Historical version'));
         $this->assertDatabaseCount('payment_documents', 3);
+    }
+
+    public function test_resident_payment_history_shows_only_view_and_download_actions_without_installment_columns(): void
+    {
+        $payment = $this->payment();
+        $this->document($payment);
+        $this->login($payment->homeowner->user, 'homeowner');
+        Filament::setCurrentPanel('homeowner');
+
+        $page = Livewire::test(HomeownerListPayments::class)
+            ->assertTableColumnDoesNotExist('balance')
+            ->assertTableColumnDoesNotExist('status')
+            ->assertTableColumnExists('duesObligation.status')
+            ->assertTableActionVisible('viewReceipt', $payment)
+            ->assertTableActionHasLabel('viewReceipt', 'View', $payment)
+            ->assertTableActionVisible('download', $payment)
+            ->assertTableActionHasLabel('download', 'Download', $payment);
+
+        $this->assertCount(2, ReceiptActions::make(resident: true));
+        $this->assertSame('View / Print', ReceiptActions::make()[1]->getLabel());
     }
 
     public function test_missing_original_receipt_get_redirects_staff_to_preview_but_never_creates_a_document(): void
@@ -253,11 +295,8 @@ final class SharedPaymentReceiptsTest extends TestCase
 
     public function test_missing_schema_is_setup_guidance_not_an_sql_exception_or_alternate_pdf(): void
     {
-        if (config('database.default') !== 'sqlite') {
-            $this->markTestSkipped('Transactional missing-schema DDL is intentionally SQLite-only.');
-        }
         $payment = $this->payment();
-        Schema::drop('payment_document_previews');
+        $this->simulateMissingPreviewSchema();
         $this->login($this->admin, 'admin');
         $this->get(route('payments.receipt.download', $payment))->assertStatus(409)->assertSee(ButawReceiptSource::SETUP_MESSAGE);
     }
@@ -274,12 +313,9 @@ final class SharedPaymentReceiptsTest extends TestCase
 
     public function test_saved_receipts_remain_readable_when_temporary_preview_schema_is_unavailable(): void
     {
-        if (config('database.default') !== 'sqlite') {
-            $this->markTestSkipped('Transactional missing-schema DDL is intentionally SQLite-only.');
-        }
         $payment = $this->payment();
         $document = $this->document($payment);
-        Schema::drop('payment_document_previews');
+        $this->simulateMissingPreviewSchema();
         $this->login($this->admin, 'admin');
         foreach ([route('payments.receipt.download', $payment), route('certificates.butaw.download', $document)] as $url) {
             $this->assertSame(Storage::disk('local')->get($document->path), $this->get($url)->assertOk()->streamedContent());
@@ -305,6 +341,22 @@ final class SharedPaymentReceiptsTest extends TestCase
         $this->assertDatabaseCount('payment_documents', 1);
         $this->assertDatabaseCount('payments', 1);
         $this->assertSame('100.00', $payment->duesObligation->fresh()->amount_paid);
+    }
+
+    private function simulateMissingPreviewSchema(): void
+    {
+        if (config('database.default') === 'sqlite') {
+            Schema::drop('payment_document_previews');
+
+            return;
+        }
+
+        // Never perform implicit-commit DDL inside a MySQL test transaction.
+        // Only the availability probe is simulated; routes/files remain real.
+        $schema = Schema::getFacadeRoot();
+        $probe = Mockery::mock($schema);
+        $probe->shouldReceive('hasTable')->andReturnUsing(fn (string $table): bool => $table !== 'payment_document_previews' && $schema->hasTable($table));
+        Schema::swap($probe);
     }
 
     private function login(User $user, string $guard = 'web'): void

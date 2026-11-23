@@ -9,7 +9,6 @@ use App\Filament\Concerns\MapsDomainValidation;
 use App\Filament\Resources\Complaints\ComplaintResource;
 use App\Support\AuthenticatedActor;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\RestoreAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -36,7 +35,6 @@ class EditComplaint extends EditRecord
     {
         return [
             DeleteAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
-            RestoreAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
         ];
     }
 }

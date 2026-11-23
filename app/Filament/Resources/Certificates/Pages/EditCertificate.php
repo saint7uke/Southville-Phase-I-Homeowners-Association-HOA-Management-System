@@ -12,7 +12,6 @@ use App\Support\ActionFeedback;
 use App\Support\AuthenticatedActor;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\RestoreAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Resources\Pages\EditRecord;
@@ -62,7 +61,6 @@ class EditCertificate extends EditRecord
                     ActionFeedback::success('Certificate Revoked Successfully!');
                 }),
             DeleteAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
-            RestoreAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
         ];
     }
 }

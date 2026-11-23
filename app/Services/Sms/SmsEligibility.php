@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Sms;
 
 use App\Models\Announcement;
+use App\Models\Certificate;
 use App\Models\Complaint;
 use App\Models\DuesObligation;
 use App\Models\Payment;
@@ -81,6 +82,10 @@ final class SmsEligibility
             'complaint' => ($complaint = Complaint::with('homeowner')->find($context['complaint_id'] ?? null)) && $complaint->status === ($context['status'] ?? null)
                 && $complaint->sms_status_version === ($context['version'] ?? null)
                 && $eligible->contains('id', $complaint->homeowner?->user_id),
+            'certificate' => ($certificate = Certificate::query()->find($context['certificate_id'] ?? null))
+                && $certificate->status === 'Issued' && $certificate->ready_for_pickup_at !== null && $certificate->collected_at === null
+                && ($certificate->expires_at === null || ! $certificate->expires_at->isPast())
+                && $eligible->contains('id', $certificate->homeowner?->user_id),
             'announcement' => ($announcement = Announcement::query()->visibleToResidents()->find($context['announcement_id'] ?? null)) && $announcement->is_important
                 && hash_equals($context['version'] ?? '', self::announcementVersion($announcement)),
             'due', 'overdue' => $this->openObligations($context, $eligible->pluck('id')->all(), $delivery->type),

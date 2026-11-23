@@ -85,7 +85,7 @@ final class ManageHouseholdHead
                 $member->update(['relationship' => $data['relationships'][$member->id]]);
             }
             // Assignment confirms relationships, not unrelated property/application review issues.
-            $household->update(['head_member_id' => $head->id]);
+            $household->update(['head_member_id' => $head->id, 'roster_reviewed_by' => null, 'roster_reviewed_at' => null]);
 
             return $household->refresh();
         }, 3);
@@ -105,7 +105,7 @@ final class ManageHouseholdHead
                     $member->update(['relationship' => 'Other']);
                 }
             }
-            $household->update(['head_member_id' => null, 'needs_review' => true]);
+            $household->update(['head_member_id' => null, 'needs_review' => true, 'roster_reviewed_by' => null, 'roster_reviewed_at' => null]);
 
             return $household->refresh();
         }, 3);
@@ -117,6 +117,7 @@ final class ManageHouseholdHead
         if ($household->head_member_id === $member->id) {
             $household->update(['head_member_id' => null, 'needs_review' => true]);
         }
+        $household->forceFill(['roster_reviewed_by' => null, 'roster_reviewed_at' => null])->save();
     }
 
     private function checkRevision(Household $household, string $revision, Collection $members): void

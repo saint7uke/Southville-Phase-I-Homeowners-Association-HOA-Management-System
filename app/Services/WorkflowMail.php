@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Jobs\DeliverCertificatePickupMail;
 use App\Jobs\DeliverWorkflowMail;
 use App\Models\EmailDelivery;
 use App\Models\SystemSetting;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\Log;
 final class WorkflowMail
 {
     public const TYPES = [Notices\RegistrationReceived::class, Notices\NewHomeownerRegistration::class,
-        Notices\HomeownerAccountStatusChanged::class, Notices\WorkflowStatusChanged::class,
+        Notices\HomeownerAccountStatusChanged::class, Notices\WorkflowStatusChanged::class, Notices\CertificateReadyForPickup::class,
         Notices\OperationalAlert::class, Notices\CertificateIssued::class, Notices\PaymentReviewCompleted::class,
         Notices\OverdueDuesNotice::class, Notices\HomeownerDelinquencyNotice::class];
 
@@ -40,6 +41,17 @@ final class WorkflowMail
     public function dispatch(int $id): void
     {
         try {
+            $delivery = EmailDelivery::query()->find($id);
+            if (! $delivery || $delivery->status !== 'Queued') {
+                return;
+            }
+            if ($delivery->type === 'CertificateReadyForPickup') {
+                if (app(CertificatePickupMailQueue::class)->deliveries()->whereKey($id)->exists()) {
+                    DeliverCertificatePickupMail::dispatch($id);
+                }
+
+                return;
+            }
             DeliverWorkflowMail::dispatch($id);
         } catch (\Throwable) {
             // The committed ledger row remains recoverable even if the queue is unavailable.
@@ -70,6 +82,7 @@ final class WorkflowMail
         return match (true) {
             $notification instanceof Notices\WorkflowStatusChanged => $notification->enabled() && $notification->recipientCanReceive($recipient),
             $notification instanceof Notices\CertificateIssued => (bool) $settings->certificate_notifications && $notification->shouldSend($recipient, 'mail'),
+            $notification instanceof Notices\CertificateReadyForPickup => (bool) $settings->certificate_notifications && $notification->shouldSend($recipient, 'mail'),
             $notification instanceof Notices\PaymentReviewCompleted => (bool) $settings->payment_notifications && $notification->recipientCanReceive($recipient),
             $notification instanceof Notices\OverdueDuesNotice => (bool) $settings->delinquency_notifications && $notification->recipientCanReceive($recipient),
             $notification instanceof Notices\HomeownerDelinquencyNotice => (bool) $settings->delinquency_notifications && $recipient->homeowner?->status === 'Delinquent',

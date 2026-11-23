@@ -65,7 +65,7 @@ final class AdminComplaintCreationTest extends TestCase
         $this->actingAs($resident->user, 'homeowner');
         $complaint = app(CreateComplaint::class)->handle($resident, $this->data(), [UploadedFile::fake()->create('evidence.pdf', 120, 'application/pdf')], $resident->user);
         $this->assertSame('Pending', $complaint->status);
-        $this->assertSame('Street drainage concern', $complaint->subject);
+        $this->assertSame('Common Area', $complaint->subject);
         $this->assertNull($complaint->handled_by);
         Storage::disk('local')->assertExists($complaint->caseAttachments()->sole()->path);
         $this->assertDatabaseHas('audit_logs', ['action' => 'Complaint.created', 'auditable_id' => $complaint->id]);

@@ -42,7 +42,7 @@ final class SaveDuesSetting
     public function update(DuesSetting $setting, array $data, User $actor): DuesSetting
     {
         Gate::forUser($actor)->authorize('update', $setting);
-        $validated = $this->validator->validate($data);
+        $validated = $this->validator->validate($data, $setting->fresh());
         $expectedName = $setting->fresh()->normalized_name;
 
         return DB::transaction(function () use ($setting, $validated, $expectedName): DuesSetting {

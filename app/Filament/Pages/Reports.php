@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
-use App\Jobs\GenerateHoaReport;
 use App\Models\AuditLog;
-use App\Models\ReportExport;
 use App\Models\User;
 use App\Services\Reporting\HoaReportCatalog;
 use BackedEnum;
@@ -160,47 +158,13 @@ final class Reports extends Page
             $summary = $catalog->summary($slug, $filters);
             if ((int) reset($summary) > 2000) {
                 Notification::make()->warning()->title(__('PDF row limit exceeded'))
-                    ->body(__('This PDF exceeds 2,000 rows. Narrow the filters or use a queued CSV/XLSX export.'))->send();
+                    ->body(__('This PDF exceeds 2,000 rows. Narrow the filters or use CSV/XLSX download.'))->send();
 
                 return;
             }
         }
         $route = $context['panel'] === 'staff' ? 'staff.reports.download' : 'admin.reports.download';
         $this->redirect(route($route, ['report' => $slug, 'format' => $format, ...$filters]));
-    }
-
-    /** @param string|array<string, mixed>|null $format */
-    public function queueReport(string $slug, string|array|null $format = 'csv'): void
-    {
-        if (is_array($format)) {
-            $this->filters[$slug] = $format;
-            $format = 'csv';
-        }
-        $format ??= 'csv';
-        $context = $this->context();
-        abort_unless(in_array($format, ['csv', 'xlsx'], true), 404);
-        $catalog = app(HoaReportCatalog::class);
-        $filters = $catalog->validateFilters($slug, $this->getReportFilters($slug), $context['panel'] === 'admin');
-        $catalog->authorize($context['user'], $context['panel'], $slug, $format, $filters['scope']);
-
-        $export = ReportExport::query()->create([
-            'user_id' => $context['user']->id,
-            'panel' => $context['panel'],
-            'report' => $slug,
-            'format' => $format,
-            'filters' => array_filter($filters, fn ($value): bool => filled($value)),
-            'status' => 'Pending',
-        ]);
-        GenerateHoaReport::dispatch($export->id);
-        AuditLog::query()->create([
-            'user_id' => $context['user']->id,
-            'panel' => $context['panel'],
-            'action' => 'Report.'.$slug.'_queued',
-            'new_values' => ['report_export_id' => $export->id, 'format' => $format, ...$filters],
-            'ip_address' => request()->ip(),
-            'user_agent' => mb_substr((string) request()->userAgent(), 0, 500),
-        ]);
-        Notification::make()->success()->title(__('Report Export Queued Successfully!'))->body(__('The private export will appear under My queued exports when complete.'))->send();
     }
 
     /** @param array<string, mixed>|null $filters */
@@ -320,7 +284,6 @@ final class Reports extends Page
             'selectedCategory' => $this->selectedCategory,
             'sortColumn' => $this->sortColumn,
             'sortDirection' => $this->sortDirection,
-            'recentExports' => ReportExport::query()->where('user_id', $context['user']->id)->latest()->limit(10)->get(),
         ];
     }
 }

@@ -1,4 +1,5 @@
 import './bootstrap';
+import './character-counts';
 import './resident-concerns';
 import './sms-enrollment';
 import { translate, translationKey } from './translations';
@@ -8,6 +9,30 @@ const localizedText = (node, message) => {
     node.dataset.i18n = translationKey(message);
     node.textContent = t(message);
 };
+
+document.querySelectorAll('[data-certificate-request-fields]').forEach((form) => {
+    const type = form.querySelector('[name="request_type"]');
+    const subject = form.querySelector('[data-request-subject-label]');
+    const subjectInput = form.querySelector('[data-request-subject-input]');
+    const details = form.querySelector('[data-request-details-label]');
+    const subjectHint = form.querySelector('[data-request-subject-hint]');
+    const detailsHint = form.querySelector('[data-request-details-hint]');
+    const update = () => {
+        const residency = type?.value === 'Certificate of Residency';
+        localizedText(subject, 'Purpose');
+        if (subjectInput) subjectInput.maxLength = residency ? 255 : 160;
+        localizedText(details, residency ? 'Additional details for HOA review (not printed)' : 'Description');
+        subjectHint.hidden = !residency;
+        detailsHint.hidden = !residency;
+        if (residency) {
+            localizedText(subjectHint, 'Maximum 255 characters; the purpose must fit on one printed line.');
+            localizedText(detailsHint, 'Additional details are for HOA review and will not be printed on the certificate.');
+        }
+    };
+    type?.addEventListener('change', update);
+    window.addEventListener('hoa:locale', update);
+    update();
+});
 import { confirm, handleRequestError } from './alerts';
 
 document.querySelectorAll('[data-confirm-profile]').forEach((form) => {

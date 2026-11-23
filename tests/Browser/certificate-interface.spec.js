@@ -18,7 +18,7 @@ for (const role of ['admin', 'staff']) {
         await page.waitForLoadState('networkidle');
         const header = page.locator('.fi-header-actions-ctn');
         await expect(header.getByRole('link', { name: 'New document', exact: true })).toBeVisible();
-        await expect(header.getByRole('button', { name: 'Monthly receipts', exact: true })).toBeVisible();
+        await expect(header.getByRole('button', { name: 'Monthly Dues Receipt', exact: true })).toBeVisible();
         await expect(header.getByRole('button', { name: 'Confirm official Residency source', exact: true })).not.toBeVisible();
         for (const width of [320, 768, 1440]) {
             await page.setViewportSize({ width, height: 1000 });
@@ -40,7 +40,7 @@ for (const role of ['admin', 'staff']) {
         }
         const modalResponse = page.waitForResponse(response => response.url().includes('/livewire/update')
             && response.request().postData()?.includes('findPaymentReceipt'), { timeout: 60_000 });
-        await page.getByRole('button', { name: 'Monthly receipts', exact: true }).click();
+        await page.getByRole('button', { name: 'Monthly Dues Receipt', exact: true }).click();
         expect((await modalResponse).ok()).toBeTruthy();
         const dialog = page.getByRole('dialog', { name: 'Saved monthly dues receipts', exact: true });
         if (await dialog.getByRole('combobox').count()) {

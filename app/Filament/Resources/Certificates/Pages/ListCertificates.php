@@ -102,7 +102,7 @@ class ListCertificates extends ListRecords
 
     protected function monthlyReceiptsAction(): Action
     {
-        return Action::make('findPaymentReceipt')->label(__('Monthly receipts'))->icon('heroicon-o-document-text')->color('gray')->outlined()
+        return Action::make('findPaymentReceipt')->label(__('Monthly Dues Receipt'))->icon('heroicon-o-document-text')->color('gray')->outlined()
             ->visible(fn () => OperationalAccess::allows(app(AuthenticatedActor::class)->user(), 'manage_payments'))
             ->modalHeading(__('Saved monthly dues receipts'))
             ->schema([

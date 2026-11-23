@@ -11,8 +11,23 @@ use Filament\Actions\Action;
 
 final class ReceiptActions
 {
-    public static function make(): array
+    public static function make(bool $resident = false): array
     {
+        if ($resident) {
+            return [
+                Action::make('viewReceipt')->label(__('View'))->icon('heroicon-o-eye')
+                    ->url(fn (Payment $record): ?string => app(PaymentReceiptResolver::class)->state($record) === 'saved'
+                        ? app(PaymentReceiptResolver::class)->documentUrl($record, true)
+                        : (app(PaymentReceiptResolver::class)->state($record) === 'detailed' ? route('payments.receipt.download', ['payment' => $record, 'view' => 1]) : null))
+                    ->openUrlInNewTab()->visible(fn (Payment $record): bool => in_array(app(PaymentReceiptResolver::class)->state($record), ['saved', 'detailed'], true)),
+                Action::make('download')->label(__('Download'))->icon('heroicon-o-arrow-down-tray')
+                    ->url(fn (Payment $record): ?string => app(PaymentReceiptResolver::class)->state($record) === 'saved'
+                        ? app(PaymentReceiptResolver::class)->documentUrl($record)
+                        : (app(PaymentReceiptResolver::class)->state($record) === 'detailed' ? route('payments.receipt.download', $record) : null))
+                    ->visible(fn (Payment $record): bool => in_array(app(PaymentReceiptResolver::class)->state($record), ['saved', 'detailed'], true)),
+            ];
+        }
+
         return [
             Action::make('monthlyReceiptPending')->label(__('Monthly dues not fully paid'))->icon('heroicon-o-lock-closed')->disabled()
                 ->tooltip(__('Fully settle the monthly dues before generating a monthly receipt.'))

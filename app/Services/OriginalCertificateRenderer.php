@@ -16,6 +16,28 @@ final class OriginalCertificateRenderer
 {
     public const ID = 'original-pdf-v1';
 
+    /** Validate one value against the same reviewed layout and font used by PDF rendering. */
+    public function assertValueFits(array $layout, string $key, string $value): void
+    {
+        $field = collect($layout['fields'] ?? [])->firstWhere('key', $key);
+        if (! is_array($field)) {
+            throw ValidationException::withMessages([$this->errorField($key, $layout) => __('The certificate field is not available in the approved layout.')]);
+        }
+
+        $font = app(ResidencyFont::class)->register($layout['font_profile'] ?? 'residency');
+        if (isset($layout['font_sha256']) && ! hash_equals($layout['font_sha256'], $font['checksum'])) {
+            throw ValidationException::withMessages([$this->errorField($key, $layout) => __('The certificate font changed. Generate a fresh preview.')]);
+        }
+
+        $pdf = new OriginalLayoutPdf;
+        $pdf->SetMargins(0, 0, 0);
+        $pdf->SetAutoPageBreak(false, 0);
+        $pdf->setCellPaddings(0, 0, 0, 0);
+        $pdf->setCellHeightRatio(1);
+        $pdf->AddFont($font['name'], '', $font['definition']);
+        $this->assertFieldFits($layout, $field, $value, $font, $pdf);
+    }
+
     public function referencePreview(?array $layout = null, ?string $background = null): string
     {
         $layout ??= json_decode(file_get_contents(resource_path('certificates/residency-2026/layout.json')), true, flags: JSON_THROW_ON_ERROR);
@@ -113,21 +135,9 @@ final class OriginalCertificateRenderer
                 if ($value === '') {
                     continue;
                 }
-                if (preg_match('/[\p{C}\r\n]/u', $value)) {
-                    throw ValidationException::withMessages([$this->errorField($field['key'], $layout) => __('Enter a single printable line for the certificate field.')]);
-                }
                 $fontSize = (float) $field['font_size'];
-                foreach (mb_str_split($value) as $character) {
-                    if (! array_key_exists(mb_ord($character), $font['characters'])) {
-                        throw ValidationException::withMessages([$this->errorField($field['key'], $layout) => __('The original font does not support a character in this field. Ask the HOA to review it.')]);
-                    }
-                }
+                $this->assertFieldFits($layout, $field, $value, $font, $pdf);
                 $pdf->SetFont($font['name'], '', $fontSize);
-                if ($pdf->GetStringWidth($value) > $field['width'] || $pdf->getStringHeight($field['width'], $value) > $field['height']) {
-                    throw ValidationException::withMessages([$this->errorField($field['key'], $layout) => __(($layout['font_profile'] ?? null) === 'butaw'
-                        ? 'The payment details do not fit the original receipt blank. Use the detailed payment receipt or contact the HOA; the original font and layout cannot be resized.'
-                        : 'The value is too long for the original certificate blank. Shorten the purpose or ask the HOA to review the resident details.')]);
-                }
                 $pdf->SetTextColor(0, 0, 0);
                 $pdf->SetXY($field['x'], $field['y']);
                 $pdf->Cell($field['width'], $field['height'], $value, 0, 0, 'C', false, '', 0, false, 'T', 'M');
@@ -146,6 +156,30 @@ final class OriginalCertificateRenderer
         }
 
         return $pdf->Output('', 'S');
+    }
+
+    /** @param array<string, mixed> $font */
+    private function assertFieldFits(array $layout, array $field, string $value, array $font, OriginalLayoutPdf $pdf): void
+    {
+        $key = (string) $field['key'];
+        $errorField = $this->errorField($key, $layout);
+        if (preg_match('/[\p{C}\r\n]/u', $value)) {
+            throw ValidationException::withMessages([$errorField => __($key === 'purpose'
+                ? 'Enter a short, single-line purpose that fits the Residency certificate.'
+                : 'Enter a single printable line for the certificate field.')]);
+        }
+        foreach (mb_str_split($value) as $character) {
+            if (! array_key_exists(mb_ord($character), $font['characters'])) {
+                throw ValidationException::withMessages([$errorField => __('The original font does not support a character in this field. Ask the HOA to review it.')]);
+            }
+        }
+
+        $pdf->SetFont($font['name'], '', (float) $field['font_size']);
+        if ($pdf->GetStringWidth($value) > $field['width'] || $pdf->getStringHeight($field['width'], $value) > $field['height']) {
+            throw ValidationException::withMessages([$errorField => __(($layout['font_profile'] ?? null) === 'butaw'
+                ? 'The payment details do not fit the original receipt blank. Use the detailed payment receipt or contact the HOA; the original font and layout cannot be resized.'
+                : 'Enter a short, single-line purpose that fits the Residency certificate.')]);
+        }
     }
 
     private function errorField(string $key, array $layout): string

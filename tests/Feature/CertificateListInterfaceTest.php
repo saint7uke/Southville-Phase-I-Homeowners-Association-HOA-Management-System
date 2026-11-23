@@ -43,7 +43,7 @@ final class CertificateListInterfaceTest extends TestCase
         $header = $page->instance()->getCachedHeaderActions();
         $this->assertCount(3, $header);
         $this->assertSame('New document', $header[0]->getLabel());
-        $this->assertSame('Monthly receipts', $header[1]->getLabel());
+        $this->assertSame('Monthly Dues Receipt', $header[1]->getLabel());
         $this->assertInstanceOf(ActionGroup::class, $header[2]);
         $this->assertSame('Document setup', $header[2]->getLabel());
         $this->assertNull($header[1]->getModalSubmitAction());

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 final class DuesSetting extends Model
 {
@@ -24,6 +25,9 @@ final class DuesSetting extends Model
     protected static function booted(): void
     {
         self::saving(function (self $setting): void {
+            if ($setting->isDirty('description') && mb_strlen((string) $setting->description) > 255) {
+                throw ValidationException::withMessages(['description' => __('Changed text must be 255 characters or fewer. Shorten this field before saving.')]);
+            }
             $setting->name = DuesSettingName::display($setting->name);
             $setting->normalized_name = DuesSettingName::key($setting->name);
         });

@@ -11,7 +11,8 @@ use App\Services\CohabitationCertificateData;
 use App\Services\CohabitationCertificateSource;
 use App\Services\ResidencyCertificatePreviews;
 use Database\Seeders\RolesAndPermissionsSeeder;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\Process;
@@ -20,15 +21,18 @@ use Tests\TestCase;
 
 final class MySqlCohabitationCertificateConcurrencyTest extends TestCase
 {
-    use DatabaseMigrations { runDatabaseMigrations as private runDisposableMigrations; }
+    use DatabaseTruncation { truncateDatabaseTables as private truncateDisposableTables; }
     use UsesSyntheticCohabitation;
 
-    public function runDatabaseMigrations(): void
+    protected function truncateDatabaseTables(): void
     {
         if (config('database.default') !== 'mysql' || ! is_file((string) config('certificates.cohabitation_font'))) {
             $this->markTestSkipped('Requires a disposable MySQL test database and the licensed Arial font.');
         }
-        $this->runDisposableMigrations();
+        $this->truncateDisposableTables();
+        $this->beforeApplicationDestroyed(static function (): void {
+            RefreshDatabaseState::$migrated = false;
+        });
     }
 
     public function test_parallel_confirmation_creates_one_original_document_and_completes_request_once(): void

@@ -13,6 +13,7 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Notifications\OperationalAlert;
 use App\Notifications\WorkflowStatusChanged;
+use App\Validation\ServiceRequestSubmissionValidator;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -21,6 +22,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Mockery;
@@ -29,6 +31,18 @@ use Tests\TestCase;
 final class AdminServiceRequestCreationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_certificate_subjects_use_the_shared_255_character_limit(): void
+    {
+        $submission = app(ServiceRequestSubmissionValidator::class);
+        $residencyRules = $submission->rules(requestType: 'Certificate of Residency')['subject'];
+        $cohabitationRules = $submission->rules(requestType: 'Certificate of Cohabitation')['subject'];
+
+        $this->assertContains('max:255', $residencyRules);
+        $this->assertContains('max:255', $cohabitationRules);
+        $this->assertFalse(Validator::make(['subject' => str_repeat('A', 255)], ['subject' => $residencyRules])->fails());
+        $this->assertTrue(Validator::make(['subject' => str_repeat('A', 256)], ['subject' => $residencyRules])->fails());
+    }
 
     protected function setUp(): void
     {
@@ -56,6 +70,8 @@ final class AdminServiceRequestCreationTest extends TestCase
                 'handled_by' => $staff->id,
                 'attachments' => [UploadedFile::fake()->create('supporting-document.pdf', 120, 'application/pdf')],
             ])
+            ->assertSee('Certificate Purpose')
+            ->assertSee('Additional details for HOA review (not printed)')
             ->call('create')
             ->assertHasNoFormErrors()
             ->assertNotified('Service Request Submitted Successfully!');
@@ -212,7 +228,7 @@ final class AdminServiceRequestCreationTest extends TestCase
             ], uploader: $admin);
             $this->fail('Overlong request fields must be rejected.');
         } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('subject', $exception->errors());
+            $this->assertArrayHasKey('subject', $exception->errors(), json_encode($exception->errors()));
             $this->assertArrayHasKey('details', $exception->errors());
         }
 

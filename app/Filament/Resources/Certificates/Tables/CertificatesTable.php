@@ -7,10 +7,9 @@ namespace App\Filament\Resources\Certificates\Tables;
 use App\Actions\Certificates\ManageCertificateCollection;
 use App\Models\Certificate;
 use App\Support\ActionFeedback;
+use App\Support\StatusColor;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\EditAction;
-use Filament\Actions\RestoreAction;
 use Filament\Facades\Filament;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
@@ -24,11 +23,11 @@ final class CertificatesTable
         return $table->columns([
             TextColumn::make('certificate_number')->label(__('Certificate no.'))->searchable(),
             TextColumn::make('homeowner.user.full_name')->label(__('Resident'))->searchable(['first_name', 'last_name']),
-            TextColumn::make('type')->wrap(),
-            TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge(),
+            TextColumn::make('type')->label(__('Certificate Type'))->wrap(),
+            TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge()->color(fn ($state): string => StatusColor::filament($state)),
             TextColumn::make('issued_at')->dateTime('M d, Y g:i A')->sortable(),
             TextColumn::make('expires_at')->dateTime('M d, Y')->placeholder(__('No expiry'))->toggleable(isToggledHiddenByDefault: true),
-            TextColumn::make('collection')->label(__('Collection'))->state(fn (Certificate $record): string => __($record->collected_at ? 'Collected' : ($record->ready_for_pickup_at ? 'Ready for pickup' : 'Awaiting preparation')))->badge(),
+            TextColumn::make('collection')->label(__('Collection'))->state(fn (Certificate $record): string => __($record->collected_at ? 'Collected' : ($record->ready_for_pickup_at ? 'Ready for pickup' : 'Awaiting preparation')))->badge()->color(fn (Certificate $record): string => StatusColor::filament($record->collected_at ? 'Collected' : ($record->ready_for_pickup_at ? 'Ready for pickup' : 'Awaiting preparation'))),
         ])->defaultSort('issued_at', 'desc')->filters([
             TrashedFilter::make()->visible(fn (): bool => Filament::auth()->user()?->hasRole('hoa_admin') ?? false),
         ])->recordActions([
@@ -46,9 +45,7 @@ final class CertificatesTable
             Action::make('collected')->label(__('Mark collected'))->requiresConfirmation()
                 ->visible(fn (Certificate $record): bool => $record->status === 'Issued' && $record->ready_for_pickup_at !== null && $record->collected_at === null && ! $record->trashed() && (Filament::auth()->user()?->can('update', $record) ?? false))
                 ->action(fn (Certificate $record) => ActionFeedback::after('Certificate Collection Recorded Successfully!', fn () => app(ManageCertificateCollection::class)->handle($record->id, 'collect', Filament::auth()->user()))),
-            EditAction::make()->button()->tooltip(__('View details')),
             DeleteAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
-            RestoreAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
         ]);
     }
 }

@@ -13,11 +13,11 @@ use App\Models\User;
 use App\Support\ActionFeedback;
 use App\Support\AuthenticatedActor;
 use App\Support\Money;
+use App\Support\StatusColor;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
@@ -34,7 +34,6 @@ final class PaymentsTable
     public static function configure(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('homeowner.user.full_name')->label(__('Liable resident'))->searchable(['first_name', 'last_name']),
             TextColumn::make('payer.user.full_name')->label(__('Actual payer'))->placeholder(__('Legacy'))->searchable(['first_name', 'last_name']),
             TextColumn::make('homeowner.full_address')->label(__('Property'))->wrap()->toggleable(),
             TextColumn::make('or_number')->label(__('OR number'))->searchable()->copyable(),
@@ -43,17 +42,18 @@ final class PaymentsTable
             TextColumn::make('amount_paid')->money('PHP')->sortable(),
             TextColumn::make('penalty')->money('PHP')->sortable()->toggleable(),
             TextColumn::make('balance')->label(__('Balance after installment'))->money('PHP')->sortable(),
-            TextColumn::make('duesObligation.status')->label(__('Current obligation status'))->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge(),
+            TextColumn::make('duesObligation.status')->label(__('Current obligation status'))->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge()->color(fn ($state): string => StatusColor::filament($state)),
             TextColumn::make('current_obligation_balance')->label(__('Current obligation balance'))
                 ->state(fn (Payment $record): ?string => $record->duesObligation ? Money::fromMinor(
                     Money::toMinor((string) $record->duesObligation->amount_due) + Money::toMinor((string) $record->duesObligation->penalty_amount)
                     - Money::toMinor((string) $record->duesObligation->amount_paid)) : null)->money('PHP'),
             TextColumn::make('payment_date')->date()->sortable(),
-            TextColumn::make('payment_method')->badge(),
-            TextColumn::make('transaction_reference')->label(__('Reference'))->placeholder(__('Cash / legacy'))->copyable()->toggleable(),
+            TextColumn::make('payment_method')->badge()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() !== 'admin'),
+            TextColumn::make('transaction_reference')->label(__('Reference'))->placeholder(__('Cash / legacy'))->copyable()->toggleable()
+                ->visible(fn (): bool => Filament::getCurrentPanel()?->getId() !== 'admin'),
             TextColumn::make('covered_period')->label(__('Billing period')),
-            TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->label(__('Installment status'))->badge(),
-            TextColumn::make('review_status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->label(__('Review status'))->badge(),
+            TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->label(__('Installment status'))->badge()->color(fn ($state): string => StatusColor::filament($state)),
+            TextColumn::make('review_status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->label(__('Review status'))->badge()->color(fn ($state): string => StatusColor::filament($state)),
             TextColumn::make('recorder.full_name')->label(__('Recorded by'))->toggleable(),
         ])->defaultSort('payment_date', 'desc')->filters([
             SelectFilter::make('status')->label(__('Payment status'))->options(['Pending Review' => 'Pending Review', 'Paid' => __('Paid'), 'Partial' => __('Partial'), 'Rejected' => __('Rejected')]),
@@ -110,15 +110,6 @@ final class PaymentsTable
                     app(ChangePaymentDeletionState::class)->delete($record, $actor);
                     ActionFeedback::success('Payment Record Archived Successfully!');
                 }),
-            Action::make('restorePayment')
-                ->label(__('Restore'))->icon('heroicon-o-arrow-uturn-left')->requiresConfirmation()
-                ->visible(fn (Payment $record): bool => $record->trashed() && (Filament::auth()->user()?->hasRole('hoa_admin') ?? false))
-                ->action(function (Payment $record): void {
-                    $actor = app(AuthenticatedActor::class)->user();
-                    abort_unless($actor instanceof User, 403);
-                    app(ChangePaymentDeletionState::class)->restore($record, $actor);
-                    ActionFeedback::success('Payment Record Restored Successfully!');
-                }),
         ])->toolbarActions([
             BulkActionGroup::make([
                 DeleteBulkAction::make()->using(function (Collection $records): void {
@@ -126,13 +117,6 @@ final class PaymentsTable
                     abort_unless($actor instanceof User, 403);
                     foreach ($records as $record) {
                         app(ChangePaymentDeletionState::class)->delete($record, $actor);
-                    }
-                }),
-                RestoreBulkAction::make()->using(function (Collection $records): void {
-                    $actor = app(AuthenticatedActor::class)->user();
-                    abort_unless($actor instanceof User, 403);
-                    foreach ($records as $record) {
-                        app(ChangePaymentDeletionState::class)->restore($record, $actor);
                     }
                 }),
             ])

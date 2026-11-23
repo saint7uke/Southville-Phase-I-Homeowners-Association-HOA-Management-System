@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Filament\Homeowner\Pages\MyConcerns;
 use App\Filament\Homeowner\Pages\MyHousehold;
 use App\Filament\Homeowner\Pages\MyProfile;
 use App\Filament\Homeowner\Resources as ResidentResources;
+use App\Filament\Pages\AnnualDues;
 use App\Filament\Pages\Households;
 use App\Filament\Pages\Projects;
 use App\Filament\Pages\Reports;
+use App\Filament\Pages\SmsNotifications;
 use App\Filament\Resources as ManagementResources;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -42,6 +45,10 @@ final class DashboardNavigationTest extends TestCase
         ManagementResources\Announcements\AnnouncementResource::class => Heroicon::OutlinedMegaphone,
         ManagementResources\ContactMessages\ContactMessageResource::class => Heroicon::OutlinedEnvelope,
         Reports::class => Heroicon::OutlinedChartBarSquare,
+        AnnualDues::class => Heroicon::OutlinedCalendarDays,
+        SmsNotifications::class => Heroicon::OutlinedChatBubbleLeftRight,
+        \App\Filament\Homeowner\Pages\AnnualDues::class => Heroicon::OutlinedCalendarDays,
+        MyConcerns::class => Heroicon::OutlinedChatBubbleLeftRight,
         ManagementResources\AuditLogs\AuditLogResource::class => Heroicon::OutlinedClock,
         ManagementResources\Users\UserResource::class => Heroicon::OutlinedUserGroup,
         ManagementResources\Roles\RoleResource::class => Heroicon::OutlinedShieldCheck,
@@ -66,8 +73,8 @@ final class DashboardNavigationTest extends TestCase
     public static function panels(): array
     {
         return [
-            'administrator' => ['admin', 'hoa_admin', 16, '/admin/households'],
-            'staff' => ['staff', 'hoa_staff', 11, '/staff/households'],
+            'administrator' => ['admin', 'hoa_admin', 17, '/admin/households'],
+            'staff' => ['staff', 'hoa_staff', 12, '/staff/households'],
             'homeowner' => ['homeowner', 'homeowner', 9, '/homeowner/my-household'],
         ];
     }
@@ -83,8 +90,10 @@ final class DashboardNavigationTest extends TestCase
         foreach ($items as $item) {
             $this->assertArrayHasKey($item->getKey(), self::ICONS);
             $icon = self::ICONS[$item->getKey()];
-            $this->assertSame($icon, $item->getIcon());
-            $this->assertSame($icon, $item->getActiveIcon());
+            $actualIcon = $item->getIcon();
+            $activeIcon = $item->getActiveIcon();
+            $this->assertSame('heroicon-'.$icon->value, $actualIcon instanceof Heroicon ? 'heroicon-'.$actualIcon->value : $actualIcon);
+            $this->assertSame('heroicon-'.$icon->value, $activeIcon instanceof Heroicon ? 'heroicon-'.$activeIcon->value : $activeIcon);
             $this->assertNotEmpty($item->getLabel());
 
             $svg = generate_icon_html($icon)->toHtml();

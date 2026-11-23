@@ -1,4 +1,5 @@
 @php
+    $errors ??= new \Illuminate\Support\ViewErrorBag;
     $feedback = [];
     if (session('action_feedback')) $feedback[] = session('action_feedback');
     if (session('success')) $feedback[] = \App\Support\ActionFeedback::flash('success', (string) session('success_title', session('success')), (string) session('success'));

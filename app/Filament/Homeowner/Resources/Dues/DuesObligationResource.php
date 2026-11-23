@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\PropertyDuesAccounts;
 use App\Support\PaymentMethods;
 use App\Support\PropertyIdentity;
+use App\Support\StatusColor;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -47,7 +48,7 @@ final class DuesObligationResource extends Resource
             TextColumn::make('amount_due')->money('PHP')->sortable(),
             TextColumn::make('penalty_amount')->money('PHP')->sortable(),
             TextColumn::make('amount_paid')->money('PHP')->sortable(),
-            TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge(),
+            TextColumn::make('status')->formatStateUsing(fn ($state) => $state === null ? null : __((string) $state))->badge()->color(fn ($state): string => StatusColor::filament($state)),
             TextColumn::make('due_date')->date()->sortable(),
         ])->defaultSort('due_date')->recordActions([
             Action::make('submitProof')

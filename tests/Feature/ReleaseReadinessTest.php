@@ -79,7 +79,7 @@ final class ReleaseReadinessTest extends TestCase
         $lines = implode(' ', $mail->introLines);
         $this->assertStringContainsString('Nalutas', $lines);
         $this->assertStringContainsString('CMP-2026-42', $lines);
-        $this->assertStringContainsString('Keep this English resident remark.', $lines);
+        $this->assertContains('Keep this English resident remark.', $mail->viewData['details']);
         $this->assertStringContainsString('Pending English Content', $mail->greeting);
     }
 
@@ -105,6 +105,7 @@ final class ReleaseReadinessTest extends TestCase
         app()->setLocale('fil');
 
         Livewire::test(Reports::class)
+            ->set('selectedReport', 'complaints')
             ->set('selectedCategory', 'Operations')
             ->assertSeeHtml('<option value="Resolved" data-i18n="Resolved">Nalutas</option>')
             ->assertDontSeeHtml('value="Nalutas"')
@@ -131,7 +132,13 @@ final class ReleaseReadinessTest extends TestCase
     public function test_localized_contact_submission_preserves_entered_content(): void
     {
         Notification::fake();
-        $this->withSession(['locale' => 'fil'])->postJson('/contact', [
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $resident = User::factory()->create(['first_name' => 'Pending', 'middle_name' => null, 'last_name' => 'English Name', 'suffix' => null,
+            'email' => 'contact@example.test', 'preferred_locale' => 'fil', 'account_status' => 'Active']);
+        $resident->assignRole('homeowner');
+        $resident->homeowner()->create(['phase' => 'Southville Phase I', 'phase_suffix' => 'A', 'block' => '1', 'lot' => '1',
+            'ownership_type' => 'Owner', 'status' => 'Active', 'residency_date' => '2020-01-01']);
+        $this->actingAs($resident)->withSession(['locale' => 'fil'])->postJson('/contact', [
             'name' => 'Pending English Name', 'email' => 'contact@example.test', 'subject' => 'Keep this English subject', 'message' => 'Keep the resident message unchanged.',
         ])->assertCreated()->assertJsonPath('data.message', 'Salamat. Natanggap na ng tanggapan ng HOA ang iyong mensahe.');
         $this->assertDatabaseHas('contact_messages', ['name' => 'Pending English Name', 'subject' => 'Keep this English subject', 'message' => 'Keep the resident message unchanged.']);

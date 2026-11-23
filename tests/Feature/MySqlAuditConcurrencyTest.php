@@ -14,25 +14,30 @@ use App\Models\DuesSetting;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Symfony\Component\Process\Process;
+use Tests\Support\ProcessReadiness;
 use Tests\TestCase;
 
 final class MySqlAuditConcurrencyTest extends TestCase
 {
-    use DatabaseMigrations {
-        runDatabaseMigrations as private runDisposableMigrations;
+    use DatabaseTruncation {
+        truncateDatabaseTables as private truncateDisposableTables;
     }
 
-    public function runDatabaseMigrations(): void
+    protected function truncateDatabaseTables(): void
     {
         if (config('database.default') !== 'mysql') {
             $this->markTestSkipped('Schedule/complaint row-lock races require a separately named disposable MySQL test database.');
         }
-        $this->runDisposableMigrations();
+        $this->truncateDisposableTables();
+        $this->beforeApplicationDestroyed(static function (): void {
+            RefreshDatabaseState::$migrated = false;
+        });
     }
 
     public function test_generation_waits_for_a_schedule_update_and_uses_its_current_amount(): void
@@ -159,7 +164,7 @@ final class MySqlAuditConcurrencyTest extends TestCase
 
     private function waitForReady(Process $process): void
     {
-        $this->assertTrue($process->waitUntil(fn ($type, $output) => str_contains($output, 'READY')), $process->getErrorOutput().$process->getOutput());
+        $this->assertTrue(ProcessReadiness::wait($process), $process->getErrorOutput().$process->getOutput());
     }
 
     private function workerResult(Process $process): array

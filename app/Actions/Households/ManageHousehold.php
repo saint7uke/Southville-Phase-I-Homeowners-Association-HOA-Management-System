@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Actions\Households;
 
+use App\Models\AuditLog;
 use App\Models\Homeowner;
 use App\Models\Household;
 use App\Models\HouseholdMember;
 use App\Models\User;
+use App\Services\RbiPopulationReport;
 use App\Support\OperationalAccess;
 use App\Support\PersonName;
 use App\Support\PropertyAddress;
@@ -48,6 +50,7 @@ final class ManageHousehold
             'phase_suffix' => $existing ? ['nullable', Rule::in([$existing->phase_suffix])] : PropertyPhase::rules(),
             'block' => ['required', 'string', 'max:20'], 'lot' => ['required', 'string', 'max:20'], 'phase' => ['required', 'string', 'max:50'],
             'contact_number' => ['nullable', 'regex:/^09\d{9}$/'], 'occupancy' => ['nullable', 'string', 'max:255'],
+            'family_count' => ['nullable', 'integer', 'min:0', 'max:999'],
             'registered_homeowner_id' => ['nullable', 'integer'], 'head_member_id' => ['nullable', 'integer'],
         ])->validate();
 
@@ -84,9 +87,27 @@ final class ManageHousehold
             }
             unset($validated['head_member_id']);
             $record ??= new Household(['identifier' => (string) Str::uuid(), 'address_key' => $key]);
+            $previousFamilyCount = $record->family_count;
             $validated['street'] = $record->exists ? $record->street : null;
             $validated['house_number'] = $record->exists ? $record->house_number : null;
             $record->fill($validated)->save();
+            if ($previousFamilyCount !== $record->family_count) {
+                AuditLog::query()->create([
+                    'user_id' => $actor->id, 'panel' => $actor->hasRole('hoa_admin') ? 'admin' : 'staff',
+                    'action' => 'RbiHousehold.family_count_updated', 'auditable_type' => Household::class,
+                    'auditable_id' => $record->id, 'new_values' => ['family_count' => $record->family_count],
+                    'ip_address' => request()->ip(), 'user_agent' => mb_substr((string) request()->userAgent(), 0, 500),
+                ]);
+            }
+            if (array_key_exists('family_count', $validated) && $record->family_count !== null) {
+                $record->forceFill(['family_count_reviewed_by' => $actor->id, 'family_count_reviewed_at' => now()])->save();
+                AuditLog::query()->create([
+                    'user_id' => $actor->id, 'panel' => $actor->hasRole('hoa_admin') ? 'admin' : 'staff',
+                    'action' => 'RbiHousehold.family_count_reviewed', 'auditable_type' => Household::class, 'auditable_id' => $record->id,
+                    'new_values' => ['family_count' => $record->family_count, 'reviewed_at' => $record->family_count_reviewed_at->toIso8601String()],
+                    'ip_address' => request()->ip(), 'user_agent' => mb_substr((string) request()->userAgent(), 0, 500),
+                ]);
+            }
             if ($reviewHead) {
                 app(ManageHouseholdHead::class)->assign($record->id, $data, $actor);
             }
@@ -135,6 +156,8 @@ final class ManageHousehold
                 }
             }
             $member->fill($validated)->save();
+            $member->forceFill(['rbi_field_review' => null, 'rbi_reviewed_by' => null, 'rbi_reviewed_at' => null])->save();
+            $household->forceFill(['roster_reviewed_by' => null, 'roster_reviewed_at' => null])->save();
             if (! app(ManageHouseholdHead::class)->eligible($member)) {
                 app(ManageHouseholdHead::class)->detach($household, $member);
             }
@@ -172,6 +195,104 @@ final class ManageHousehold
                 throw ValidationException::withMessages(['household' => __('Reassign or archive current members before archiving the household.')]);
             }
             $restore ? $record->restore() : $record->delete();
+            if ($parent) {
+                $parent->forceFill(['roster_reviewed_by' => null, 'roster_reviewed_at' => null])->save();
+            }
+        }, 3);
+    }
+
+    public function saveRbiDetails(int $memberId, array $data, User $actor): HouseholdMember
+    {
+        OperationalAccess::authorize($actor, 'manage_homeowners');
+        foreach (['is_pwd', 'is_ofw', 'is_solo_parent', 'is_indigenous'] as $field) {
+            $data[$field] = match ($data[$field] ?? 'unknown') {
+                '1', 1, true => true, '0', 0, false => false, default => null
+            };
+        }
+        $validated = Validator::make($data, [
+            'birthplace' => ['nullable', 'string', 'max:255'], 'occupation' => ['nullable', 'string', 'max:255'],
+            'occupation_category' => ['nullable', Rule::in(['government_employee', 'private_employee', 'self_employed_employer', 'professional', 'skilled_service_labor', 'agriculture_fishing', 'student', 'homemaker', 'retired', 'unemployed', 'not_in_labor_force', 'other'])],
+            'rbi_contact_number' => ['nullable', 'regex:/^09\d{9}$/'], 'rbi_email' => ['nullable', 'email', 'max:255'],
+            'citizenship' => ['nullable', Rule::in(['Filipino', 'Foreigner', 'Other'])],
+            'civil_status' => ['nullable', Rule::in(['Single', 'Married', 'Widowed', 'Separated', 'Other'])],
+            'education_level' => ['nullable', Rule::in(['Elementary', 'High School', 'College', 'Post Grad', 'Vocational', 'Other'])],
+            'education_status' => ['nullable', Rule::in(['Graduate', 'Undergraduate'])],
+            'employment_status' => ['nullable', Rule::in(['Employed', 'Unemployed', 'Not in labor force'])],
+            'school_status' => ['nullable', Rule::in(['In school', 'Out of school', 'Not applicable'])],
+            'is_pwd' => ['nullable', 'boolean'], 'is_ofw' => ['nullable', 'boolean'],
+            'is_solo_parent' => ['nullable', 'boolean'], 'is_indigenous' => ['nullable', 'boolean'],
+            'rbi_field_review' => ['required', 'array'],
+            'rbi_field_review.*' => ['required', Rule::in(RbiPopulationReport::REVIEW_DISPOSITIONS)],
+        ])->validate();
+
+        $reviewedKeys = array_keys($validated['rbi_field_review']);
+        $expectedKeys = RbiPopulationReport::REVIEW_FIELDS;
+        sort($reviewedKeys);
+        sort($expectedKeys);
+        if ($reviewedKeys !== $expectedKeys) {
+            throw ValidationException::withMessages(['rbi_field_review' => __('Review every Form B field before saving.')]);
+        }
+
+        return DB::transaction(function () use ($memberId, $validated, $actor): HouseholdMember {
+            $member = HouseholdMember::query()->with('household')->lockForUpdate()->findOrFail($memberId);
+            abort_if($member->ended_at !== null || $member->household?->trashed(), 404);
+            $profile = $member->currentHomeowner?->user;
+            $reviewedValues = [];
+            foreach (RbiPopulationReport::REVIEW_FIELDS as $field) {
+                if (($validated['rbi_field_review'][$field] ?? null) !== 'confirmed') {
+                    $reviewedValues[$field] = null;
+
+                    continue;
+                }
+                $value = match ($field) {
+                    'name' => $member->current_homeowner_id ? ($profile?->hasVerifiedEmail() && ! $profile->trashed() ? $profile->full_name : null) : $member->full_name,
+                    'date_of_birth' => $member->current_homeowner_id ? ($profile?->hasVerifiedEmail() && ! $profile->trashed() ? $profile->date_of_birth : null) : $member->date_of_birth,
+                    'sex' => $member->current_homeowner_id ? ($profile?->hasVerifiedEmail() && ! $profile->trashed() ? $profile->sex : null) : $member->sex,
+                    'contact' => $member->current_homeowner_id ? ($profile?->hasVerifiedEmail() && ! $profile->trashed() ? $profile->contact_number : null) : ($validated['rbi_contact_number'] ?? null),
+                    'email' => $member->current_homeowner_id ? ($profile?->hasVerifiedEmail() && ! $profile->trashed() ? $profile->email : null) : ($validated['rbi_email'] ?? null),
+                    'occupation_category' => $validated['occupation_category'] ?? null, 'occupation' => $validated['occupation'] ?? null,
+                    'birthplace' => $validated['birthplace'] ?? null, 'citizenship' => $validated['citizenship'] ?? null, 'civil_status' => $validated['civil_status'] ?? null,
+                    'education_level' => $validated['education_level'] ?? null, 'education_status' => $validated['education_status'] ?? null,
+                    'employment_status' => $validated['employment_status'] ?? null, 'school_status' => $validated['school_status'] ?? null,
+                    'is_pwd' => $validated['is_pwd'] ?? null, 'is_ofw' => $validated['is_ofw'] ?? null, 'is_solo_parent' => $validated['is_solo_parent'] ?? null, 'is_indigenous' => $validated['is_indigenous'] ?? null,
+                    default => null,
+                };
+                if (blank($value) || ($field === 'sex' && $value === 'Prefer not to say')) {
+                    throw ValidationException::withMessages(['rbi_field_review.'.$field => __('Choose Unknown, Declined, or Not applicable when no confirmed value is available.')]);
+                }
+                $reviewedValues[$field] = $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : $value;
+            }
+            $review = $validated['rbi_field_review'];
+            unset($validated['rbi_field_review']);
+            $member->fill($validated)->save();
+            $member->forceFill(['rbi_field_review' => $review, 'rbi_reviewed_values' => $reviewedValues, 'rbi_reviewed_by' => $actor->id, 'rbi_reviewed_at' => now()])->save();
+            AuditLog::query()->create([
+                'user_id' => $actor->id, 'panel' => $actor->hasRole('hoa_admin') ? 'admin' : 'staff', 'action' => 'RbiResident.updated',
+                'auditable_type' => HouseholdMember::class, 'auditable_id' => $member->id,
+                'new_values' => ['updated_fields' => array_keys($validated), 'review_dispositions' => array_count_values($review)], 'ip_address' => request()->ip(),
+                'user_agent' => mb_substr((string) request()->userAgent(), 0, 500),
+            ]);
+
+            return $member->refresh();
+        }, 3);
+    }
+
+    public function confirmHouseholdRoster(int $householdId, User $actor): Household
+    {
+        OperationalAccess::authorize($actor, 'manage_homeowners');
+
+        return DB::transaction(function () use ($householdId, $actor): Household {
+            $household = Household::query()->lockForUpdate()->findOrFail($householdId);
+            $household->members()->whereNull('ended_at')->orderBy('id')->lockForUpdate()->get(['id']);
+            $household->forceFill(['roster_reviewed_by' => $actor->id, 'roster_reviewed_at' => now()])->save();
+            AuditLog::query()->create([
+                'user_id' => $actor->id, 'panel' => $actor->hasRole('hoa_admin') ? 'admin' : 'staff', 'action' => 'RbiHousehold.roster_reviewed',
+                'auditable_type' => Household::class, 'auditable_id' => $household->id,
+                'new_values' => ['roster_reviewed_at' => $household->roster_reviewed_at->toIso8601String(), 'current_member_count' => $household->members()->whereNull('ended_at')->count()],
+                'ip_address' => request()->ip(), 'user_agent' => mb_substr((string) request()->userAgent(), 0, 500),
+            ]);
+
+            return $household->refresh();
         }, 3);
     }
 }

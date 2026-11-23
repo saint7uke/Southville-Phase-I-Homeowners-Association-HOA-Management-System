@@ -43,7 +43,7 @@ final class CanonicalPropertyPhaseMigrationTest extends TestCase
             'billing_year' => 2026, 'billing_month' => 10, 'due_date' => '2026-10-10',
             'amount_due' => '100.00', 'penalty_amount' => '0.00', 'amount_paid' => '0.00', 'status' => 'Pending',
         ]);
-        $snapshot = $obligation->property_snapshot;
+        $snapshot = $obligation->fresh()->property_snapshot;
 
         DB::table('homeowners')->where('id', $owner->id)->update(['phase' => '1', 'property_key' => hash('sha256', 'legacy-owner')]);
         DB::table('households')->where('id', $household->id)->update(['phase' => '1', 'property_key' => hash('sha256', 'legacy-household-key')]);

@@ -20,8 +20,8 @@ final class ComplaintSubmissionValidator
     public static function rules(bool $allowAssignment = false): array
     {
         return [
-            'subject' => ['required', 'string', 'max:160'],
-            'description' => ['required', 'string', 'min:20', 'max:5000'],
+            'subject' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string', 'min:20', 'max:255'],
             'category' => ['required', Rule::in(self::CATEGORIES)],
             'category_other' => ['exclude_unless:category,Others', 'required', 'string', 'max:160'],
             'priority' => ['required', Rule::in(self::PRIORITIES)],

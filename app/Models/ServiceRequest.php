@@ -63,6 +63,11 @@ final class ServiceRequest extends Model
     {
         self::creating(fn (ServiceRequest $request) => $request->ticket_number ??= 'REQ-'.now()->format('Y').'-'.Str::upper(Str::random(8)));
         self::updating(function (ServiceRequest $request): void {
+            foreach (['subject', 'details'] as $field) {
+                if ($request->isDirty($field) && mb_strlen((string) $request->{$field}) > 255) {
+                    throw ValidationException::withMessages([$field => __('Changed text must be 255 characters or fewer. Shorten this field before saving.')]);
+                }
+            }
             if ($request->isDirty(['request_type', 'grandfathered', 'homeowner_id', 'ticket_number', 'cohabitant_one', 'cohabitant_two', 'address_snapshot'])) {
                 throw ValidationException::withMessages(['request_type' => __('The original request identity and eligibility cannot be changed.')]);
             }
@@ -91,6 +96,13 @@ final class ServiceRequest extends Model
             }
             if ($request->status === 'Completed') {
                 $request->completed_at ??= now();
+            }
+        });
+        self::creating(function (ServiceRequest $request): void {
+            foreach (['subject', 'details'] as $field) {
+                if (mb_strlen((string) $request->{$field}) > 255) {
+                    throw ValidationException::withMessages([$field => __('Text must be 255 characters or fewer.')]);
+                }
             }
         });
     }
