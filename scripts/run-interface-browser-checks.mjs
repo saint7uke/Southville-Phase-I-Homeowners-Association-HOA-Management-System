@@ -11,7 +11,8 @@ const paymentFixtures = process.argv.includes('--installments') || process.argv.
 const rbiUpdates = process.argv.includes('--rbi-updates');
 const systemAudit = process.argv.includes('--system-audit');
 const dashboardAudit = process.argv.includes('--dashboard-audit');
-const projectsAudit = process.argv.includes('--projects-audit');
+const projectAppearance = process.argv.includes('--project-appearance');
+const projectsAudit = process.argv.includes('--projects-audit') || projectAppearance;
 const functionalAudit = process.argv.includes('--functional-audit') || dashboardAudit || projectsAudit;
 const storage = path.join(directory, 'storage');
 await mkdir(path.join(directory, 'environment'), { mode: 0o700 });
@@ -67,8 +68,8 @@ try {
     const scrollOnly = process.argv.includes('--registration-scroll');
     const picturesOnly = process.argv.includes('--concern-pictures');
     const documentOnly = process.argv.includes('--registration-document');
-    const spec = projectsAudit ? 'tests/Browser/projects.spec.js' : dashboardAudit ? 'tests/Browser/dashboard-audit.spec.js' : functionalAudit ? 'tests/Browser/functional-audit.spec.js' : systemAudit ? 'tests/Browser/system-audit.spec.js' : rbiUpdates ? 'tests/Browser/rbi-updates.spec.js' : process.argv.includes('--dues-availability') ? 'tests/Browser/dues-availability.spec.js' : process.argv.includes('--installments') ? 'tests/Browser/installments.spec.js' : documentOnly ? 'tests/Browser/registration-document.spec.js' : picturesOnly ? 'tests/Browser/concern-pictures.spec.js' : scrollOnly ? 'tests/Browser/registration-scroll.spec.js' : 'tests/Browser/interface-revisions.spec.js';
-    const browserArgs = process.argv.slice(2).filter(argument => !['--projects-audit', '--dashboard-audit', '--functional-audit', '--system-audit', '--rbi-updates', '--registration-scroll', '--concern-pictures', '--registration-document', '--installments', '--dues-availability'].includes(argument));
+    const spec = projectAppearance ? 'tests/Browser/project-appearance.spec.js' : projectsAudit ? 'tests/Browser/projects.spec.js' : dashboardAudit ? 'tests/Browser/dashboard-audit.spec.js' : functionalAudit ? 'tests/Browser/functional-audit.spec.js' : systemAudit ? 'tests/Browser/system-audit.spec.js' : rbiUpdates ? 'tests/Browser/rbi-updates.spec.js' : process.argv.includes('--dues-availability') ? 'tests/Browser/dues-availability.spec.js' : process.argv.includes('--installments') ? 'tests/Browser/installments.spec.js' : documentOnly ? 'tests/Browser/registration-document.spec.js' : picturesOnly ? 'tests/Browser/concern-pictures.spec.js' : scrollOnly ? 'tests/Browser/registration-scroll.spec.js' : 'tests/Browser/interface-revisions.spec.js';
+    const browserArgs = process.argv.slice(2).filter(argument => !['--project-appearance', '--projects-audit', '--dashboard-audit', '--functional-audit', '--system-audit', '--rbi-updates', '--registration-scroll', '--concern-pictures', '--registration-document', '--installments', '--dues-availability'].includes(argument));
     const defaultProject = browserArgs.some(argument => argument === '--project' || argument.startsWith('--project=')) ? [] : ['--project=chromium'];
     const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', spec, ...defaultProject, '--workers=1', '--retries=0', '--output', path.join(directory, 'results'), ...browserArgs],
         { env: environment, stdio: 'inherit', windowsHide: true });

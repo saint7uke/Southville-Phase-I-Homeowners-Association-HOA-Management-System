@@ -14,8 +14,8 @@ export function junitSummary(xml, name) {
 }
 
 export function auditProfile(args) {
-    if (args.length > 1 || args.some(value => !['--races', '--full', '--sqlite', '--focused', '--native-regressions'].includes(value))) {
-        throw new Error('Usage: node scripts/run-native-audit.mjs [--races|--full|--sqlite|--focused|--native-regressions]');
+    if (args.length > 1 || args.some(value => !['--races', '--full', '--sqlite', '--focused', '--native-regressions', '--projects', '--projects-native'].includes(value))) {
+        throw new Error('Usage: node scripts/run-native-audit.mjs [--races|--full|--sqlite|--focused|--native-regressions|--projects|--projects-native]');
     }
     return args[0] || '--races';
 }

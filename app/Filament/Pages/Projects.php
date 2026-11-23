@@ -13,6 +13,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -28,6 +29,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 
 final class Projects extends Page implements HasTable
@@ -58,7 +60,11 @@ final class Projects extends Page implements HasTable
 
     private function fields(): array
     {
-        return [TextInput::make('title')->required()->maxLength(fn (?Project $record): int => max(255, mb_strlen((string) $record?->title))), Textarea::make('description')->required()->maxLength(fn (?Project $record): int => max(255, mb_strlen((string) $record?->description))), DatePicker::make('project_date')->required()->maxDate(fn (Get $get) => $get('completion_status') === 'Planned' ? null : today()),
+        return [TextInput::make('title')->required()->maxLength(fn (?Project $record): int => max(255, mb_strlen((string) $record?->title))),
+            Textarea::make('description')->required()->maxLength(fn (?Project $record): int => max(255, mb_strlen((string) $record?->description)))
+                ->extraInputAttributes(fn (?Project $record): array => mb_strlen((string) $record?->description) > 255 ? ['data-hoa-legacy-character-limit' => '255'] : [])
+                ->helperText(fn (?Project $record): ?string => mb_strlen((string) $record?->description) > 255 ? __('This saved description exceeds 255 characters. You may keep it unchanged; shorten it to 255 characters or fewer before changing it.') : null),
+            DatePicker::make('project_date')->required()->maxDate(fn (Get $get) => $get('completion_status') === 'Planned' ? null : today()),
             Select::make('completion_status')->options(array_combine(['Planned', 'In Progress', 'Completed'], ['Planned', 'In Progress', 'Completed']))->default('Planned')->required()->live()
                 ->afterStateUpdated(function (?string $state, Set $set): void {
                     if ($state !== 'Completed') {
@@ -70,7 +76,14 @@ final class Projects extends Page implements HasTable
                 ->helperText(__('Planned and In Progress projects are saved privately. Only Completed projects can be published.')),
             Checkbox::make('confirm_unpublish')->label(__('I confirm that saving this unfinished project will remove it from the public website.'))
                 ->visible(fn (Get $get, ?Project $record): bool => $record?->published_at !== null && $get('completion_status') !== 'Completed')->required()->accepted(),
-            FileUpload::make('images')->multiple()->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxFiles(5)->maxSize(15360)->helperText(__('Up to five images, 15 MB per image.'))->storeFiles(false)];
+            Placeholder::make('current_picture')->label(__('Current picture'))
+                ->visible(fn (?Project $record): bool => $record?->effectivePrimaryImage() !== null)
+                ->content(function (?Project $record): HtmlString {
+                    $image = $record?->effectivePrimaryImage();
+
+                    return new HtmlString($image ? '<img src="'.e(route('projects.image', $image)).'" alt="'.e($image->alt_text).'" style="max-width:100%;max-height:240px;object-fit:contain" />' : '');
+                }),
+            FileUpload::make('images')->label(__('Project picture'))->multiple()->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxFiles(1)->maxSize(15360)->helperText(__('One optional picture, up to 15 MB. A new upload replaces the current picture; previous pictures remain private.'))->storeFiles(false)];
     }
 
     private function save(?int $id, array $data): void

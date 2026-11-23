@@ -1990,5 +1990,10 @@
     "Apply filters": "Ilapat ang mga filter",
     "Southville Phase I HOA Office": "Tanggapan ng Southville Phase I HOA",
     "Southville Phase I HOA": "Southville Phase I HOA",
-    "Hello!": "Kumusta!"
+    "Hello!": "Kumusta!",
+    "Current picture": "Kasalukuyang larawan",
+    "Project picture": "Larawan ng proyekto",
+    "Upload only one project picture.": "Isang larawan lamang ng proyekto ang maaaring i-upload.",
+    "One optional picture, up to 15 MB. A new upload replaces the current picture; previous pictures remain private.": "Isang opsyonal na larawan, hanggang 15 MB. Papalitan ng bagong upload ang kasalukuyang larawan; mananatiling pribado ang mga naunang larawan.",
+    "This saved description exceeds 255 characters. You may keep it unchanged; shorten it to 255 characters or fewer before changing it.": "Lampas sa 255 karakter ang naka-save na paglalarawan. Maaari itong panatilihing hindi binabago; paikliin muna sa 255 karakter o mas kaunti bago baguhin."
 }

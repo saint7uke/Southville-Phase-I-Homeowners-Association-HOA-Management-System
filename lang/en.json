@@ -1987,5 +1987,10 @@
     "Apply filters": "Apply filters",
     "Southville Phase I HOA Office": "Southville Phase I HOA Office",
     "Southville Phase I HOA": "Southville Phase I HOA",
-    "Hello!": "Hello!"
+    "Hello!": "Hello!",
+    "Current picture": "Current picture",
+    "Project picture": "Project picture",
+    "Upload only one project picture.": "Upload only one project picture.",
+    "One optional picture, up to 15 MB. A new upload replaces the current picture; previous pictures remain private.": "One optional picture, up to 15 MB. A new upload replaces the current picture; previous pictures remain private.",
+    "This saved description exceeds 255 characters. You may keep it unchanged; shorten it to 255 characters or fewer before changing it.": "This saved description exceeds 255 characters. You may keep it unchanged; shorten it to 255 characters or fewer before changing it."
 }

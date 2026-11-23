@@ -15,9 +15,9 @@ final class HomeController extends Controller
     {
         $announcements = Announcement::query()->visibleToPublic()->latest('published_at')->limit(3)->get();
         $settings = SystemSetting::current();
-        $projects = Project::query()->published()->with('images')->latest('project_date')->limit(12)->get()->map(fn ($project) => [
+        $projects = Project::query()->published()->with(['primaryImage', 'oldestImage'])->latest('project_date')->limit(12)->get()->map(fn ($project) => [
             'id' => $project->id, 'title' => $project->title, 'description' => $project->description, 'date' => $project->project_date->toDateString(),
-            'images' => $project->images->map(fn ($image) => ['url' => route('projects.image', $image), 'alt' => $image->alt_text])->all(),
+            'images' => ($image = $project->effectivePrimaryImage()) ? [['url' => route('projects.image', $image), 'alt' => $image->alt_text]] : [],
         ])->all();
         $branding = [
             'hoaName' => $settings->hoa_name,

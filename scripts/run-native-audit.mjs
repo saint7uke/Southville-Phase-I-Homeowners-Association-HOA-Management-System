@@ -107,7 +107,7 @@ async function tests(name, filter) {
     report.results.push(summary);
     if (result.code !== 0 || !Number.isFinite(summary.tests) || summary.tests < 1) throw new Error(`${name} failed; see retained diagnostics.`);
     if (filter && summary.skipped !== 0) throw new Error('Intended diagnostic coverage skipped.');
-    if (profile === '--races' && summary.tests !== 18) throw new Error('Expected all 18 native race cases; investigate discovery drift.');
+    if (profile === '--races' && summary.tests !== 19) throw new Error('Expected all 19 native race cases; investigate discovery drift.');
     if (!filter && profile === '--full' && (summary.skipped !== 1 || summary.skips[0]?.class !== 'Tests\\Feature\\ResidencyFontConfigurationTest'
         || !result.output.includes('This platform does not enforce POSIX read permissions through chmod.'))) {
         throw new Error('Native full-suite skips differ from the one documented Windows permission case; investigate each skip.');
@@ -144,8 +144,8 @@ try {
     report.revision = (await requireCommand('candidate-revision', 'git', ['rev-parse', 'HEAD'])).trim();
     await requireCommand('candidate-diff', 'git', ['diff', '--stat']);
     report.candidateSha256 = await candidateManifest('before');
-    if (profile === '--sqlite' || profile === '--focused') {
-        await tests(profile === '--focused' ? 'focused-regressions' : 'full-sqlite', profile === '--focused'
+    if (profile === '--sqlite' || profile === '--focused' || profile === '--projects') {
+        await tests(profile === '--projects' ? 'project-regressions' : profile === '--focused' ? 'focused-regressions' : 'full-sqlite', profile === '--projects' ? 'ProjectSinglePictureTest|ProjectPublicationTest|LandingPageTest|StatusColorTest|RecordActionIconsTest' : profile === '--focused'
             ? 'IsolatedAuditEnvironmentTest|ProcessReadinessTest|RbiReviewLabelsTest|RbiPopulationReportTest|ApplicationConfigurationTest|SmsCommitBoundaryTest|PropertyIdentityMigrationTest|LegacyContactNumberMigrationTest|IsolatedSmtpTransportTest|ProjectPublicationTest|ProductionReadinessTest|TemporaryUploadPrivacyTest|CaseAttachmentTest|VerificationDocumentTest|HomeownerProfileTest|LandingPageTest' : null);
     } else {
         if (process.platform !== 'win32') throw new Error('This native standalone launcher is Windows-only; use the Linux CI acceptance job on trusted infrastructure.');
@@ -186,8 +186,8 @@ try {
         await requireCommand('native-server-preflight', 'php', ['artisan', 'hoa:verify-native-mysql']);
         await requireCommand('fresh-migrations', 'php', ['artisan', 'migrate', '--force', '--no-interaction']);
         const regressionFilter = 'CanonicalPropertyPhaseMigrationTest|CohabitationPhaseCorrectionTest|HomeownerAddressFormsTest|HomeownerProfileTest|MyHouseholdPageTest|MySqlAuditConcurrencyTest|RbiPopulationReportTest|SmsEnrollmentHttpTest|SmsIntegrationTest|LegacyContactNumberMigrationTest|ButawReceiptTest|SharedPaymentReceiptsTest';
-        await tests(profile === '--races' ? 'all-native-races' : profile === '--native-regressions' ? 'native-regressions' : 'full-native',
-            profile === '--races' ? 'MySql.*Test' : profile === '--native-regressions' ? regressionFilter : null);
+        await tests(profile === '--races' ? 'all-native-races' : profile === '--projects-native' ? 'project-native-regressions' : profile === '--native-regressions' ? 'native-regressions' : 'full-native',
+            profile === '--races' ? 'MySql.*Test' : profile === '--projects-native' ? 'ProjectSinglePictureTest|ProjectPublicationTest|MySqlProjectImageConcurrencyTest' : profile === '--native-regressions' ? regressionFilter : null);
     }
     report.finalCandidateSha256 = await candidateManifest('after');
     if (report.finalCandidateSha256 !== report.candidateSha256) throw new Error('Candidate source changed during testing; retain results but rerun the final candidate.');

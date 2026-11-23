@@ -11,7 +11,8 @@ final class ProjectImageController extends Controller
 {
     public function __invoke(ProjectImage $image)
     {
-        $public = $image->project()->published()->exists();
+        $project = $image->project()->published()->with(['primaryImage', 'oldestImage'])->first();
+        $public = $project && $project->effectivePrimaryImage()?->id === $image->id;
         $manager = false;
         foreach (['admin', 'staff', 'homeowner', 'web'] as $guard) {
             if (OperationalAccess::allows(Auth::guard($guard)->user(), 'manage_projects', true)) {

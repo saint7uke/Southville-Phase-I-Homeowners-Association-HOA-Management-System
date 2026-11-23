@@ -31,9 +31,9 @@ final class ManageProject
             'description' => ['required', 'string', TextContentLimit::rule($data['description'] ?? null, $existing?->description)], 'project_date' => ['required', 'date', ...(($data['completion_status'] ?? null) === 'Planned' ? [] : ['before_or_equal:today'])],
             'completion_status' => ['required', Rule::in(['Planned', 'In Progress', 'Completed'])], 'publish' => ['required', 'boolean'],
             'confirm_unpublish' => ['sometimes', 'boolean'],
-            'images' => ['array', 'max:5'], 'images.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:15360', 'dimensions:min_width=100,min_height=100,max_width=6000,max_height=6000'],
-            'created_by' => ['prohibited'], 'published_at' => ['prohibited'],
-        ])->validate();
+            'images' => ['array', 'max:1'], 'images.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:15360', 'dimensions:min_width=100,min_height=100,max_width=6000,max_height=6000'],
+            'created_by' => ['prohibited'], 'published_at' => ['prohibited'], 'primary_image_id' => ['prohibited'],
+        ], ['images.max' => __('Upload only one project picture.')])->validate();
         if ($validated['publish'] && $validated['completion_status'] !== 'Completed') {
             throw ValidationException::withMessages(['publish' => __('Only completed projects may be published.')]);
         }
@@ -43,9 +43,6 @@ final class ManageProject
                 $project = $id ? Project::query()->lockForUpdate()->findOrFail($id) : new Project;
                 if ($project->published_at !== null && $validated['completion_status'] !== 'Completed' && ! ($validated['confirm_unpublish'] ?? false)) {
                     throw ValidationException::withMessages(['confirm_unpublish' => __('Confirm removal from the public website before saving an unfinished project.')]);
-                }
-                if ($project->images()->count() + count($images) > 5) {
-                    throw ValidationException::withMessages(['images' => __('A project may contain at most five images.')]);
                 }
                 $project->fill(Arr::only($validated, ['title', 'description', 'project_date', 'completion_status']));
                 $project->published_at = $validated['publish'] ? ($project->published_at ?? now()) : null;
@@ -74,7 +71,9 @@ final class ManageProject
                     if (! is_string($bytes) || ! Storage::disk('local')->put($path, $bytes)) {
                         throw ValidationException::withMessages(['images' => __('The image could not be stored. Please try again.')]);
                     }
-                    $project->images()->create(['path' => $path, 'mime_type' => 'image/png', 'alt_text' => $project->title]);
+                    $image = $project->images()->create(['path' => $path, 'mime_type' => 'image/png', 'alt_text' => $project->title]);
+                    $project->primary_image_id = $image->id;
+                    $project->save();
                 }
 
                 return $project;

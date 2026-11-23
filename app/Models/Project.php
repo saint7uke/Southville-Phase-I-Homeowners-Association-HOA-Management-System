@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 final class Project extends Model
@@ -22,6 +24,23 @@ final class Project extends Model
     public function images(): HasMany
     {
         return $this->hasMany(ProjectImage::class);
+    }
+
+    public function primaryImage(): BelongsTo
+    {
+        return $this->belongsTo(ProjectImage::class, 'primary_image_id');
+    }
+
+    public function oldestImage(): HasOne
+    {
+        return $this->hasOne(ProjectImage::class)->oldestOfMany();
+    }
+
+    public function effectivePrimaryImage(): ?ProjectImage
+    {
+        $image = $this->primaryImage;
+
+        return $image && (int) $image->project_id === (int) $this->id ? $image : $this->oldestImage;
     }
 
     public function scopePublished($query): void

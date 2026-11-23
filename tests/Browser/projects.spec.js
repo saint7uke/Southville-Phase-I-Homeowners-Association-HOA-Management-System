@@ -57,7 +57,14 @@ for (const width of [1280, 390]) {
         const publish = dialog.getByRole('switch', { name: /^Publish/ });
         await expect(publish).toBeDisabled();
         await dialog.getByRole('textbox', { name: /^Title/ }).fill(`Private browser ${width}`);
-        await dialog.getByRole('textbox', { name: /^Description/ }).fill('Retained synthetic project description.');
+        const description = dialog.getByRole('textbox', { name: /^Description/ });
+        await expect(dialog.locator('[data-hoa-character-counter]').filter({ hasText: /^0\/255$/ })).toHaveCount(1);
+        await description.fill('😀');
+        await expect(dialog.locator('[data-hoa-character-counter]').filter({ hasText: /^1\/255$/ })).toHaveCount(1);
+        await description.fill('x'.repeat(256));
+        await expect(description).toHaveValue('x'.repeat(255));
+        await description.fill('Retained synthetic project description.');
+        await expect(dialog.getByText('One optional picture, up to 15 MB. A new upload replaces the current picture; previous pictures remain private.', { exact: true })).toBeVisible();
         await dialog.locator('input[type="date"]').fill('2026-01-01');
         if (width === 1280) {
             await dialog.locator('input[type="file"]').setInputFiles(path.resolve('public/images/hoa-hero.webp'));
@@ -85,6 +92,7 @@ for (const width of [1280, 390]) {
         expect(project?.images_count).toBe(width === 1280 ? 1 : 0);
         expect(await (await guest.get('/')).text()).not.toContain(project.title);
         await row.getByRole('button', { name: 'Edit', exact: true }).click();
+        if (width === 1280) await expect(dialog.locator('img[src*="/projects/"]')).toBeVisible();
         await status.selectOption('Completed');
         await publish.click();
         await dialog.getByRole('button', { name: 'Save Project', exact: true }).click();

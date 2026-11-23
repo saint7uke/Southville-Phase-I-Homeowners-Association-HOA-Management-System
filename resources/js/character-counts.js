@@ -1,6 +1,6 @@
 const limit = 255;
 const fields = new WeakMap();
-const selector = 'input[maxlength="255"], textarea[maxlength="255"]';
+const selector = 'input[maxlength="255"], textarea[maxlength="255"], textarea[data-hoa-legacy-character-limit="255"]';
 
 const characters = (value) => Array.from(value ?? '').length;
 
@@ -26,15 +26,16 @@ function announce(counter, field, maximum) {
 function attach(field) {
     const maximum = Number(field.getAttribute('maxlength'));
     const state = fields.get(field);
+    const legacy = field.dataset.hoaLegacyCharacterLimit === String(limit);
 
-    if (state && maximum !== limit && maximum > limit) {
+    if (state && maximum !== limit && maximum > limit && !legacy) {
         state.counter.remove();
         field.removeAttribute('data-hoa-character-limit');
         fields.delete(field);
         return;
     }
 
-    if (!state && maximum !== limit) return;
+    if (!state && maximum !== limit && !legacy) return;
 
     const fieldLimit = state?.limit ?? limit;
     const container = field.closest('.fi-fo-field-wrp') ?? field.closest('label') ?? field.parentElement;
@@ -56,7 +57,7 @@ function attach(field) {
         // limit in Unicode code points instead, matching Laravel's mb_strlen.
         field.removeAttribute('maxlength');
         field.addEventListener('beforeinput', (event) => {
-            if (event.isComposing || !event.inputType.startsWith('insert') || typeof event.data !== 'string') return;
+            if (preservesLegacy(field) || event.isComposing || !event.inputType.startsWith('insert') || typeof event.data !== 'string') return;
             // Let paste/drop and multi-character replacement insertions land;
             // the input handler trims them to the limit instead of discarding
             // the entire pasted value.
@@ -70,7 +71,7 @@ function attach(field) {
         field.addEventListener('input', () => {
             if (eventIsComposing(field)) return;
             const value = Array.from(field.value);
-            if (value.length > fieldLimit) {
+            if (!preservesLegacy(field) && value.length > fieldLimit) {
                 const range = selection(field);
                 const start = range?.start ?? field.value.length;
                 field.value = value.slice(0, fieldLimit).join('');
@@ -83,7 +84,7 @@ function attach(field) {
             announce(counter, field, fieldLimit);
         });
         field.addEventListener('compositionend', () => {
-            if (characters(field.value) > fieldLimit) {
+            if (!preservesLegacy(field) && characters(field.value) > fieldLimit) {
                 field.value = Array.from(field.value).slice(0, fieldLimit).join('');
                 field.dispatchEvent(new Event('input', { bubbles: true }));
             }
@@ -92,6 +93,12 @@ function attach(field) {
     }
 
     announce(counter, field, fieldLimit);
+}
+
+function preservesLegacy(field) {
+    // Read the current attribute: Livewire may reuse the same textarea when
+    // switching between a legacy edit and a new project's create modal.
+    return field.dataset.hoaLegacyCharacterLimit === String(limit);
 }
 
 function eventIsComposing(field) {
@@ -114,7 +121,7 @@ new MutationObserver((mutations) => {
             if (node instanceof Element) scan(node);
         });
     }
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['maxlength'], childList: true, subtree: true });
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['maxlength', 'data-hoa-legacy-character-limit'], childList: true, subtree: true });
 
 document.addEventListener('compositionstart', (event) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) event.target.dataset.hoaComposing = 'true';
