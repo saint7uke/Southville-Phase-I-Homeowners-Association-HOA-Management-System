@@ -97,6 +97,8 @@ async function candidateManifest(phase) {
 }
 
 async function tests(name, filter) {
+    if (profile === '--bulk-billing') filter = filter.replace('TenantPropertyPaymentsTest', '(?<!MySql)TenantPropertyPaymentsTest');
+    if (profile === '--bulk-billing-native' || profile === '--bulk-billing-core-native') name = 'bulk-native-regressions';
     const junit = path.join(directory, `${name}.xml`);
     const args = ['vendor/phpunit/phpunit/phpunit', '--colors=never', '--display-skipped', '--fail-on-risky', '--log-junit', junit,
         '--log-events-text', path.join(directory, `${name}-events.log`)];
@@ -107,7 +109,7 @@ async function tests(name, filter) {
     report.results.push(summary);
     if (result.code !== 0 || !Number.isFinite(summary.tests) || summary.tests < 1) throw new Error(`${name} failed; see retained diagnostics.`);
     if (filter && summary.skipped !== 0) throw new Error('Intended diagnostic coverage skipped.');
-    if (profile === '--races' && summary.tests !== 19) throw new Error('Expected all 19 native race cases; investigate discovery drift.');
+    if (profile === '--races' && summary.tests !== 24) throw new Error('Expected all 24 native race cases; investigate discovery drift.');
     if (!filter && profile === '--full' && (summary.skipped !== 1 || summary.skips[0]?.class !== 'Tests\\Feature\\ResidencyFontConfigurationTest'
         || !result.output.includes('This platform does not enforce POSIX read permissions through chmod.'))) {
         throw new Error('Native full-suite skips differ from the one documented Windows permission case; investigate each skip.');
@@ -144,8 +146,10 @@ try {
     report.revision = (await requireCommand('candidate-revision', 'git', ['rev-parse', 'HEAD'])).trim();
     await requireCommand('candidate-diff', 'git', ['diff', '--stat']);
     report.candidateSha256 = await candidateManifest('before');
-    if (profile === '--sqlite' || profile === '--focused' || profile === '--projects') {
-        await tests(profile === '--projects' ? 'project-regressions' : profile === '--focused' ? 'focused-regressions' : 'full-sqlite', profile === '--projects' ? 'ProjectSinglePictureTest|ProjectPublicationTest|LandingPageTest|StatusColorTest|RecordActionIconsTest' : profile === '--focused'
+    if (profile === '--billing-sms-core' || profile === '--billing-sms') {
+        await tests('billing-sms', profile === '--billing-sms-core' ? '^Tests\\\\Feature\\\\BillingSmsTest::' : 'BillingSmsTest|BulkMonthlyBillingTest|SmsIntegrationTest|SmsMigrationTest|SmsEnrollmentHttpTest|SmsCommitBoundaryTest|CertificatePickupNotificationTest|WorkflowNotificationTest|DuesWorkflowTest|DuesAndPaymentManagementTest');
+    } else if (profile === '--bulk-billing-core' || profile === '--bulk-billing' || profile === '--sqlite' || profile === '--focused' || profile === '--projects' || profile === '--dues' || profile === '--request-navigation') {
+        await tests(profile === '--bulk-billing-core' ? 'bulk-billing-core' : profile === '--bulk-billing' ? 'bulk-billing' : profile === '--request-navigation' ? 'request-navigation' : profile === '--dues' ? 'dues-regressions' : profile === '--projects' ? 'project-regressions' : profile === '--focused' ? 'focused-regressions' : 'full-sqlite', profile === '--bulk-billing-core' ? 'BulkMonthlyBillingTest' : profile === '--bulk-billing' ? 'BulkMonthlyBillingTest|DuesWorkflowTest|DuesAndPaymentManagementTest|TenantPropertyPaymentsTest|InterfaceRevisionTest|CertificateDuesEligibilityTest|SharedPaymentReceiptsTest|ReportAndAuditTest|AccessAndApiTest' : profile === '--request-navigation' ? 'AdminServiceRequestCreationTest|ServiceRequestEditingTest|ServiceRequestPreviewApprovalTest|ServiceRequestMailEligibilityTest|CertificateDuesEligibilityTest|ActionFeedbackTest|AccessAndApiTest' : profile === '--dues' ? 'DuesSettingDeletionTest|ActionFeedbackTest|DuesSchedule|DuesWorkflowTest|DuesAndPaymentManagementTest|AnnualDues|AccessAndApiTest|InterfaceRevisionTest|RecordActionIconsTest' : profile === '--projects' ? 'ProjectSinglePictureTest|ProjectPublicationTest|LandingPageTest|StatusColorTest|RecordActionIconsTest' : profile === '--focused'
             ? 'IsolatedAuditEnvironmentTest|ProcessReadinessTest|RbiReviewLabelsTest|RbiPopulationReportTest|ApplicationConfigurationTest|SmsCommitBoundaryTest|PropertyIdentityMigrationTest|LegacyContactNumberMigrationTest|IsolatedSmtpTransportTest|ProjectPublicationTest|ProductionReadinessTest|TemporaryUploadPrivacyTest|CaseAttachmentTest|VerificationDocumentTest|HomeownerProfileTest|LandingPageTest' : null);
     } else {
         if (process.platform !== 'win32') throw new Error('This native standalone launcher is Windows-only; use the Linux CI acceptance job on trusted infrastructure.');
@@ -187,7 +191,7 @@ try {
         await requireCommand('fresh-migrations', 'php', ['artisan', 'migrate', '--force', '--no-interaction']);
         const regressionFilter = 'CanonicalPropertyPhaseMigrationTest|CohabitationPhaseCorrectionTest|HomeownerAddressFormsTest|HomeownerProfileTest|MyHouseholdPageTest|MySqlAuditConcurrencyTest|RbiPopulationReportTest|SmsEnrollmentHttpTest|SmsIntegrationTest|LegacyContactNumberMigrationTest|ButawReceiptTest|SharedPaymentReceiptsTest';
         await tests(profile === '--races' ? 'all-native-races' : profile === '--projects-native' ? 'project-native-regressions' : profile === '--native-regressions' ? 'native-regressions' : 'full-native',
-            profile === '--races' ? 'MySql.*Test' : profile === '--projects-native' ? 'ProjectSinglePictureTest|ProjectPublicationTest|MySqlProjectImageConcurrencyTest' : profile === '--native-regressions' ? regressionFilter : null);
+            profile === '--billing-sms-native' ? 'BillingSmsTest|MySqlBillingSmsConcurrencyTest|MySqlSmsConcurrencyTest|MySqlBulkBillingConcurrencyTest' : profile === '--bulk-billing-core-native' ? 'BulkMonthlyBillingTest|MySqlBulkBillingConcurrencyTest' : profile === '--bulk-billing-native' ? 'BulkMonthlyBillingTest|MySqlBulkBillingConcurrencyTest|MySqlAuditConcurrencyTest|MySqlTenantPropertyPaymentsTest|MySqlPaymentConcurrencyTest|MySqlPropertyAndReceiptConcurrencyTest|MySqlCertificateDuesConcurrencyTest' : profile === '--races' ? 'MySql.*Test' : profile === '--projects-native' ? 'ProjectSinglePictureTest|ProjectPublicationTest|MySqlProjectImageConcurrencyTest' : profile === '--native-regressions' ? regressionFilter : null);
     }
     report.finalCandidateSha256 = await candidateManifest('after');
     if (report.finalCandidateSha256 !== report.candidateSha256) throw new Error('Candidate source changed during testing; retain results but rerun the final candidate.');

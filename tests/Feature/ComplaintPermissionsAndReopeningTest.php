@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Notifications\WorkflowStatusChanged;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
+use Filament\Notifications\Livewire\Notifications;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -51,6 +52,67 @@ final class ComplaintPermissionsAndReopeningTest extends TestCase
 
         $this->assertFalse(Gate::forUser($admin)->allows('update', $deleted));
         $this->assertFalse(Gate::forUser($assigned)->allows('update', $deleted));
+    }
+
+    public function test_admin_save_redirects_to_list_with_localized_success_once(): void
+    {
+        $admin = $this->userWithRole('hoa_admin');
+        Filament::setCurrentPanel('admin');
+        $this->actingAs($admin, 'admin');
+
+        foreach (['en', 'fil'] as $locale) {
+            app()->setLocale($locale);
+            session()->forget(['filament.notifications', 'filament.claimed_notifications']);
+            $complaint = $this->complaint(null, 'Pending');
+
+            Livewire::test(EditComplaint::class, ['record' => $complaint->getRouteKey()])
+                ->fillForm(['admin_remarks' => 'Reviewed synthetic complaint.'])
+                ->call('save')->assertHasNoFormErrors()
+                ->assertRedirect('/admin/complaints');
+
+            $this->assertSame('Reviewed synthetic complaint.', $complaint->fresh()->admin_remarks);
+            $notifications = Livewire::test(Notifications::class);
+            $this->assertCount(1, $notifications->get('notifications'));
+            $this->assertSame(__('Complaint Updated Successfully!'), $notifications->get('notifications')->first()->getTitle());
+            $this->assertCount(0, Livewire::test(Notifications::class)->get('notifications'));
+        }
+    }
+
+    public function test_admin_invalid_save_does_not_redirect_or_change_record(): void
+    {
+        $admin = $this->userWithRole('hoa_admin');
+        $complaint = $this->complaint(null, 'Pending');
+        $before = $complaint->fresh()->getAttributes();
+        Filament::setCurrentPanel('admin');
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(EditComplaint::class, ['record' => $complaint->getRouteKey()])
+            ->fillForm(['subject' => ''])->call('save')
+            ->assertHasFormErrors(['subject' => 'required'])->assertNoRedirect()
+            ->assertNotNotified('Complaint Updated Successfully!');
+
+        $this->assertSame($before, $complaint->fresh()->getAttributes());
+    }
+
+    public function test_finalized_or_reassigned_complaint_rejects_stale_edit(): void
+    {
+        $assigned = $this->userWithRole('hoa_staff');
+        $otherStaff = $this->userWithRole('hoa_staff');
+        Filament::setCurrentPanel('staff');
+        $this->actingAs($assigned, 'staff');
+
+        foreach (['finalized', 'reassigned'] as $change) {
+            $complaint = $this->complaint($assigned, 'Under Review');
+            $component = Livewire::test(EditComplaint::class, ['record' => $complaint->getRouteKey()])
+                ->fillForm(['admin_remarks' => 'Stale edit must not persist.']);
+            $complaint->update($change === 'finalized'
+                ? ['status' => 'Resolved', 'admin_remarks' => 'Completed inspection.', 'resolved_at' => now()]
+                : ['handled_by' => $otherStaff->id]);
+
+            $component->call('save')->assertForbidden()->assertNoRedirect()
+                ->assertNotNotified('Complaint Updated Successfully!');
+            $this->assertNotSame('Stale edit must not persist.', $complaint->fresh()->admin_remarks);
+        }
     }
 
     public function test_finalized_complaints_are_read_only_for_staff_and_admins(): void
@@ -205,7 +267,8 @@ final class ComplaintPermissionsAndReopeningTest extends TestCase
                 'admin_remarks' => 'Initial inspection is now underway.',
             ])
             ->call('save')
-            ->assertHasNoFormErrors();
+            ->assertHasNoFormErrors()->assertNoRedirect()
+            ->assertNotified('Complaint Updated Successfully!');
 
         $this->assertDatabaseHas('complaints', [
             'id' => $complaint->id,

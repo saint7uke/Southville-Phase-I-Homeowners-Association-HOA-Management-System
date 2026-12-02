@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Models\BillingSmsNotice;
 use App\Models\SmsBatch;
 use App\Models\SmsDelivery;
 use App\Models\SmsVerification;
 use App\Models\SystemSetting;
+use App\Services\Sms\BillingSms;
 use App\Services\Sms\SmsBudget;
 use App\Services\Sms\SmsEligibility;
 use App\Services\Sms\SmsReminders;
@@ -37,6 +39,7 @@ final class SmsTick extends Command
             SmsVerification::where('expires_at', '<', now())->update(['code_hash' => null, 'phone' => null]);
             SmsDelivery::where('type', 'otp')->where('created_at', '<', now()->subMinutes(5))->update(['body' => null]);
             SmsDelivery::where('created_at', '<', now()->subDays(config('textbee.retention_days')))->update(['body' => null, 'phone' => null, 'context' => null, 'user_ids' => '[]']);
+            BillingSmsNotice::where('created_at', '<', now()->subDays(config('textbee.retention_days')))->update(['snapshot' => null]);
             SmsVerification::where('created_at', '<', now()->subDays(config('textbee.retention_days')))->update(['binding_hash' => str_repeat('0', 64)]);
             SmsBatch::where('status', 'Queued')->where('expires_at', '<', now())->orderBy('id')->each(function ($batch): void {
                 DB::transaction(function () use ($batch): void {
@@ -84,6 +87,7 @@ final class SmsTick extends Command
             }
             // Fail closed for new notifications when enabled incoming opt-outs cannot be read.
             if ($ok || ! SystemSetting::current()->sms_incoming_enabled) {
+                app(BillingSms::class)->resume();
                 $this->line(json_encode(app(SmsReminders::class)->generate(), JSON_THROW_ON_ERROR));
                 SmsBatch::where('status', 'Queued')->where(fn ($query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now()))
                     ->orderBy('id')->limit(200)->get()->each(fn ($batch) => app(WorkflowSms::class)->dispatch($batch->id));

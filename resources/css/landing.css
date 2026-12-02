@@ -90,6 +90,7 @@
 .hoa-stats > div { min-width: 0; padding: 1.5rem; border-right: 1px solid var(--hoa-line); border-bottom: 1px solid var(--hoa-line); }
 .hoa-stats dt { color: var(--hoa-blue-dark); font-size: clamp(2rem, 5vw, 3.3rem); font-weight: 700; letter-spacing: -.05em; line-height: 1; }
 .hoa-stats dd { margin-top: .55rem; color: var(--hoa-muted); font-size: .75rem; }
+.hoa-stats .hoa-stats-statement dt { font-size: clamp(1.1rem, 2vw, 1.5rem); line-height: 1.3; letter-spacing: -.02em; overflow-wrap: anywhere; }
 
 .hoa-services { background: color-mix(in srgb, var(--hoa-silver) 22%, white); }
 .hoa-services .hoa-eyebrow { color: var(--hoa-navy); }

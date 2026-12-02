@@ -35,8 +35,11 @@ final class SmsEligibility
         return (bool) $settings->sms_enabled && ($type === null || in_array($type, ['otp', 'test'], true) || (bool) $settings->{'sms_'.$type.'_enabled'});
     }
 
-    public function recipient(User $user, string $type): ?string
+    public function recipient(User $user, string $type, bool $lock = false): ?string
     {
+        if ($lock && DB::transactionLevel() === 0) {
+            throw new \LogicException('Locking SMS eligibility requires a transaction.');
+        }
         $user->loadMissing('homeowner');
         $number = PhilippineMobile::normalize($user->contact_number);
         if (! $number || $user->trashed() || $user->account_status !== 'Active' || ! $user->hasRole('homeowner')
@@ -44,10 +47,12 @@ final class SmsEligibility
             return null;
         }
         $hash = PhilippineMobile::fingerprint($number);
-        $preference = SmsContactPreference::where('user_id', $user->id)->first();
+        // Match enrollment/opt-out synchronization: phone state before preferences.
+        $state = $lock ? DB::table('sms_phone_states')->where('phone_hash', $hash)->lockForUpdate()->first() : null;
+        $preference = SmsContactPreference::where('user_id', $user->id)->when($lock, fn ($query) => $query->lockForUpdate())->first();
         if (! $preference || $preference->verified_phone_hash !== $hash || $preference->verified_at === null
             || ! $preference->{($type === 'announcement' ? 'announcement' : 'transactional').'_opt_in'}
-            || DB::table('sms_phone_states')->where('phone_hash', $hash)->whereNotNull('suppressed_at')->exists()) {
+            || ($lock ? $state?->suppressed_at !== null : DB::table('sms_phone_states')->where('phone_hash', $hash)->whereNotNull('suppressed_at')->exists())) {
             return null;
         }
 
@@ -76,6 +81,7 @@ final class SmsEligibility
         }
 
         return match ($delivery->type) {
+            'billing' => app(BillingSms::class)->current($delivery),
             'approval' => User::find($context['user_id'] ?? null)?->account_status === 'Active',
             'payment' => ($payment = Payment::with(['homeowner', 'payer'])->find($context['payment_id'] ?? null)) && in_array($payment->review_status, ['Approved', 'Recorded'], true)
                 && $eligible->contains(fn ($user): bool => in_array($user->id, [$payment->homeowner?->user_id, $payment->payer?->user_id], true)),

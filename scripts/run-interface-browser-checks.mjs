@@ -12,8 +12,15 @@ const rbiUpdates = process.argv.includes('--rbi-updates');
 const systemAudit = process.argv.includes('--system-audit');
 const dashboardAudit = process.argv.includes('--dashboard-audit');
 const projectAppearance = process.argv.includes('--project-appearance');
+const duesDeletion = process.argv.includes('--dues-deletion');
+const requestNavigation = process.argv.includes('--request-navigation');
+const landingStatistics = process.argv.includes('--landing-statistics');
+const overdueWidget = process.argv.includes('--overdue-widget');
+const complaintNavigation = process.argv.includes('--complaint-navigation') || landingStatistics;
+const bulkBilling = process.argv.includes('--bulk-billing');
+const billingSms = process.argv.includes('--billing-sms');
 const projectsAudit = process.argv.includes('--projects-audit') || projectAppearance;
-const functionalAudit = process.argv.includes('--functional-audit') || dashboardAudit || projectsAudit;
+const functionalAudit = process.argv.includes('--functional-audit') || dashboardAudit || projectsAudit || duesDeletion || requestNavigation || complaintNavigation || bulkBilling || billingSms || overdueWidget;
 const storage = path.join(directory, 'storage');
 await mkdir(path.join(directory, 'environment'), { mode: 0o700 });
 await writeFile(path.join(directory, 'environment/.env'), '', { mode: 0o600, flag: 'wx' });
@@ -30,10 +37,12 @@ const environment = { ...syntheticProcessEnvironment(), HOA_ISOLATED_ENV_PATH: p
     HOA_PROJECT_BROWSER: 'true', HOA_PAYMENT_BROWSER: paymentFixtures ? 'true' : 'false', HOA_PROJECT_REVIEW_DIR: directory, SESSION_SECURE_COOKIE: 'false', SESSION_COOKIE: 'hoa_project_test', CI: '1',
     HOA_RBI_BROWSER: rbiUpdates || systemAudit || functionalAudit ? 'true' : 'false',
     HOA_FUNCTIONAL_AUDIT: functionalAudit ? 'true' : 'false',
+    HOA_BILLING_SMS_BROWSER: billingSms ? 'true' : 'false',
     PLAYWRIGHT_HTML_OUTPUT_DIR: path.join(directory, 'html-report'),
     MAIL_URL: '', MAIL_HOST: '127.0.0.1', MAIL_PORT: '1', MAIL_USERNAME: '', MAIL_PASSWORD: '',
     TEXTBEE_ENABLED: 'false', TEXTBEE_TEST_MODE: 'true', TEXTBEE_TEST_NUMBERS: '', TEXTBEE_API_KEY: 'synthetic-key', TEXTBEE_DEVICE_ID: 'synthetic-device',
 };
+if (billingSms) environment.CACHE_STORE = 'file';
 function run(args) {
     const result = spawnSync('php', args, { env: environment, stdio: 'inherit', windowsHide: true });
     if (result.error || result.status !== 0) throw new Error('Isolated fixture preparation failed.');
@@ -41,6 +50,7 @@ function run(args) {
 console.log(`Synthetic interface browser database: ${environment.DB_DATABASE}`);
 run(['artisan', 'migrate', '--force', '--no-interaction']);
 run(['artisan', 'db:seed', `--class=Tests\\Support\\${paymentFixtures ? 'InstallmentBrowserSeeder' : 'InterfaceBrowserSeeder'}`, '--force', '--no-interaction']);
+if (overdueWidget) run(['artisan', 'db:seed', '--class=Tests\\Support\\OverdueWidgetBrowserSeeder', '--force', '--no-interaction']);
 // Keep cold compilation outside browser interaction timeouts; this cache is private
 // to the disposable database/storage and never writes application compiled views.
 if (paymentFixtures || rbiUpdates || systemAudit || functionalAudit) run(['artisan', 'view:cache', '--no-interaction']);
@@ -68,10 +78,11 @@ try {
     const scrollOnly = process.argv.includes('--registration-scroll');
     const picturesOnly = process.argv.includes('--concern-pictures');
     const documentOnly = process.argv.includes('--registration-document');
-    const spec = projectAppearance ? 'tests/Browser/project-appearance.spec.js' : projectsAudit ? 'tests/Browser/projects.spec.js' : dashboardAudit ? 'tests/Browser/dashboard-audit.spec.js' : functionalAudit ? 'tests/Browser/functional-audit.spec.js' : systemAudit ? 'tests/Browser/system-audit.spec.js' : rbiUpdates ? 'tests/Browser/rbi-updates.spec.js' : process.argv.includes('--dues-availability') ? 'tests/Browser/dues-availability.spec.js' : process.argv.includes('--installments') ? 'tests/Browser/installments.spec.js' : documentOnly ? 'tests/Browser/registration-document.spec.js' : picturesOnly ? 'tests/Browser/concern-pictures.spec.js' : scrollOnly ? 'tests/Browser/registration-scroll.spec.js' : 'tests/Browser/interface-revisions.spec.js';
-    const browserArgs = process.argv.slice(2).filter(argument => !['--project-appearance', '--projects-audit', '--dashboard-audit', '--functional-audit', '--system-audit', '--rbi-updates', '--registration-scroll', '--concern-pictures', '--registration-document', '--installments', '--dues-availability'].includes(argument));
+    const spec = complaintNavigation ? 'tests/Browser/complaint-navigation.spec.js' : billingSms ? 'tests/Browser/billing-sms.spec.js' : bulkBilling ? 'tests/Browser/bulk-billing.spec.js' : requestNavigation ? 'tests/Browser/service-request-navigation.spec.js' : duesDeletion ? 'tests/Browser/dues-deletion.spec.js' : projectAppearance ? 'tests/Browser/project-appearance.spec.js' : projectsAudit ? 'tests/Browser/projects.spec.js' : dashboardAudit ? 'tests/Browser/dashboard-audit.spec.js' : functionalAudit ? 'tests/Browser/functional-audit.spec.js' : systemAudit ? 'tests/Browser/system-audit.spec.js' : rbiUpdates ? 'tests/Browser/rbi-updates.spec.js' : process.argv.includes('--dues-availability') ? 'tests/Browser/dues-availability.spec.js' : process.argv.includes('--installments') ? 'tests/Browser/installments.spec.js' : documentOnly ? 'tests/Browser/registration-document.spec.js' : picturesOnly ? 'tests/Browser/concern-pictures.spec.js' : scrollOnly ? 'tests/Browser/registration-scroll.spec.js' : 'tests/Browser/interface-revisions.spec.js';
+    const browserArgs = process.argv.slice(2).filter(argument => !['--complaint-navigation', '--billing-sms', '--bulk-billing', '--request-navigation', '--dues-deletion', '--project-appearance', '--projects-audit', '--dashboard-audit', '--functional-audit', '--system-audit', '--rbi-updates', '--registration-scroll', '--concern-pictures', '--registration-document', '--installments', '--dues-availability'].includes(argument));
     const defaultProject = browserArgs.some(argument => argument === '--project' || argument.startsWith('--project=')) ? [] : ['--project=chromium'];
-    const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', spec, ...defaultProject, '--workers=1', '--retries=0', '--output', path.join(directory, 'results'), ...browserArgs],
+    const selectedSpec = overdueWidget ? 'tests/Browser/overdue-widget.spec.js' : landingStatistics ? 'tests/Browser/landing-statistics.spec.js' : spec;
+    const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', selectedSpec, ...defaultProject, '--workers=1', '--retries=0', '--output', path.join(directory, 'results'), ...browserArgs.filter(argument => !['--landing-statistics', '--overdue-widget'].includes(argument))],
         { env: environment, stdio: 'inherit', windowsHide: true });
     if (result.error) throw result.error;
     process.exitCode = result.status ?? 1;

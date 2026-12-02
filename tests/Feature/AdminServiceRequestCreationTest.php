@@ -74,6 +74,7 @@ final class AdminServiceRequestCreationTest extends TestCase
             ->assertSee('Additional details for HOA review (not printed)')
             ->call('create')
             ->assertHasNoFormErrors()
+            ->assertRedirect('/admin/service-requests')
             ->assertNotified('Service Request Submitted Successfully!');
 
         $request = ServiceRequest::query()->sole();
@@ -121,7 +122,7 @@ final class AdminServiceRequestCreationTest extends TestCase
                 'request_type' => 'required',
                 'subject' => 'required',
                 'details' => 'required',
-            ]);
+            ])->assertNoRedirect()->assertNotNotified();
 
         $this->assertDatabaseCount('service_requests', 0);
     }

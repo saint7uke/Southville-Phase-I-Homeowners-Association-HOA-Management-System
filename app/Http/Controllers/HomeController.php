@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Announcement;
+use App\Models\Household;
 use App\Models\Project;
 use App\Models\SystemSetting;
+use App\Models\User;
 use Illuminate\View\View;
 
 final class HomeController extends Controller
@@ -21,11 +23,20 @@ final class HomeController extends Controller
         ])->all();
         $branding = [
             'hoaName' => $settings->hoa_name,
-            'contactEmail' => $settings->contact_email,
+            'contactEmail' => 'hoasouthville@gmail.com',
             'address' => $settings->address,
             'logoUrl' => $settings->logo_path ? route('branding.logo') : asset('images/HOA.png'),
         ];
 
-        return view('landing.index', compact('announcements', 'branding', 'projects'));
+        $communityStatistics = [
+            'residents' => User::query()->where('account_status', 'Active')
+                ->whereHas('homeowner')
+                ->whereHas('roles', fn ($query) => $query->where('name', 'homeowner'))
+                ->whereDoesntHave('roles', fn ($query) => $query->whereIn('name', ['hoa_admin', 'hoa_staff']))
+                ->count(),
+            'households' => Household::query()->count(),
+        ];
+
+        return view('landing.index', compact('announcements', 'branding', 'projects', 'communityStatistics'));
     }
 }

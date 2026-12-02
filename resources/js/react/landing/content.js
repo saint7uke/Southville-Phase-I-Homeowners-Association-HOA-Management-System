@@ -6,13 +6,6 @@ export const navigation = [
     ['Contact', '#contact'],
 ];
 
-export const statistics = [
-    { value: 500, suffix: '+', label: 'Residents' },
-    { value: 200, suffix: '+', label: 'Households' },
-    { value: 24, suffix: '/7', label: 'Community support' },
-    { value: 100, suffix: '%', label: 'Resident focused' },
-];
-
 export const services = [
     { icon: 'banknotes', title: 'HOA dues and payments', description: 'Review recorded dues, balances, and official receipt details from your resident account.' },
     { icon: 'megaphone', title: 'Verified announcements', description: 'Receive official community advisories, event notices, and maintenance updates in one place.' },

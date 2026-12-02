@@ -818,3 +818,25 @@
     background: #4c1427;
     color: #fecdd3;
 }
+
+/* Financial/SMS workspaces only; do not change global Filament components. */
+.hoa-workspace { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.hoa-workspace-stack { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.hoa-workspace > *, .hoa-workspace-stack > *, .hoa-workspace .fi-section-content { min-width: 0; max-width: 100%; }
+.hoa-workspace .hoa-annual-scroll { width: 100%; max-width: 100%; overflow-x: auto; }
+.hoa-workspace .hoa-annual-table { width: 100%; border-collapse: collapse; }
+.hoa-workspace .hoa-annual-table th, .hoa-workspace .hoa-annual-table td { padding: .75rem; text-align: start; border-bottom: 1px solid #cbd5e1; }
+.dark .hoa-workspace .hoa-annual-table th, .dark .hoa-workspace .hoa-annual-table td { border-color: #45606c; }
+.hoa-workspace-tabs, .hoa-workspace-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.hoa-workspace-actions { margin-block: 1rem; }
+.hoa-workspace-tabs button { border: 1px solid #cbd5e1; border-radius: .65rem; padding: .65rem 1rem; background: #fff; color: #334155; font-weight: 600; }
+.hoa-workspace-tabs button[aria-selected="true"] { background: #e0f2fe; border-color: #0284c7; color: #075985; }
+.hoa-workspace button:focus-visible, .hoa-workspace input:focus-visible { outline: 3px solid #0284c7; outline-offset: 3px; }
+.hoa-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 1rem; margin-block: 1rem; }
+.hoa-summary-grid > div { display: grid; gap: .5rem; padding: 1rem; border: 1px solid #cbd5e1; border-radius: .8rem; background: #fff; color: #0f172a; }
+.hoa-summary-grid strong { font-size: 1.2rem; overflow-wrap: anywhere; }
+.hoa-device-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1.25rem; margin-block: 1.25rem; }
+.hoa-device-details dt { font-weight: 600; margin-bottom: .4rem; }
+.dark .hoa-workspace-tabs button, .dark .hoa-summary-grid > div { background: #102832; border-color: #45606c; color: #e3edf2; }
+.dark .hoa-workspace-tabs button[aria-selected="true"] { background: #123c50; border-color: #38bdf8; color: #b9edff; }
+.dark .hoa-workspace button:focus-visible, .dark .hoa-workspace input:focus-visible { outline-color: #38bdf8; }

@@ -3,14 +3,13 @@
 namespace App\Filament\Resources\DuesSettings\Tables;
 
 use App\Actions\Dues\CloseDuesSetting;
+use App\Filament\Actions\DuesSettingDeleteActions;
 use App\Models\DuesSetting;
 use App\Models\User;
 use App\Support\ActionFeedback;
 use App\Support\AuthenticatedActor;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
@@ -79,11 +78,11 @@ class DuesSettingsTable
                             $action->halt();
                         }
                     }),
-                DeleteAction::make()->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
+                DuesSettingDeleteActions::single(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DuesSettingDeleteActions::bulk(),
                 ])->visible(fn (): bool => Filament::getCurrentPanel()?->getId() === 'admin'),
             ]);
     }

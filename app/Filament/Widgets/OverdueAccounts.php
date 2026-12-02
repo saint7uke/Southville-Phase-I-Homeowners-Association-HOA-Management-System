@@ -24,7 +24,7 @@ final class OverdueAccounts extends TableWidget
             TextColumn::make('duesSetting.name')->label(__('Dues')),
             TextColumn::make('amount_due')->money('PHP'),
             TextColumn::make('due_date')->date(),
-            TextColumn::make('overdue_days')->label(__('Days overdue'))->state(fn (DuesObligation $record): int => $record->due_date->diffInDays(today())),
+            TextColumn::make('overdue_days')->label(__('Days overdue'))->state(fn (DuesObligation $record): int => max(0, (int) $record->due_date->diffInDays(today(), false))),
         ])->paginated(false);
     }
 }

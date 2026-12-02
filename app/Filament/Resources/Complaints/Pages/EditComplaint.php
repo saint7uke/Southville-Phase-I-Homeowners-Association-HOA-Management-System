@@ -21,6 +21,13 @@ class EditComplaint extends EditRecord
 
     protected static string $resource = ComplaintResource::class;
 
+    protected function getRedirectUrl(): ?string
+    {
+        return Filament::getCurrentPanel()?->getId() === 'admin'
+            ? ComplaintResource::getUrl('index')
+            : parent::getRedirectUrl();
+    }
+
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         // Disabled controls are not dehydrated. Include raw state for forgery checks;

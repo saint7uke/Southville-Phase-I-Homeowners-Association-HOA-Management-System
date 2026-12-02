@@ -10,6 +10,7 @@ use App\Models\Homeowner;
 use App\Models\User;
 use App\Support\AuthenticatedActor;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -23,6 +24,13 @@ class CreateServiceRequest extends CreateRecord
     use MapsDomainValidation;
 
     protected static string $resource = ServiceRequestResource::class;
+
+    protected function getRedirectUrl(): string
+    {
+        return Filament::getCurrentPanel()?->getId() === 'admin'
+            ? ServiceRequestResource::getUrl('index')
+            : parent::getRedirectUrl();
+    }
 
     protected function getCreateFormAction(): Action
     {

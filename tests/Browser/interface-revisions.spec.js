@@ -123,7 +123,7 @@ for (const width of [1280, 390]) {
         await page.locator('button[type=submit]').click();
         await expect(page.locator('.swal2-popup')).toContainText('Login Successful!');
         await page.locator('.swal2-confirm').click();
-        await page.getByRole('button', { name: 'Prepare billing month', exact: true }).click();
+        await page.getByRole('button', { name: 'Prepare one property', exact: true }).click();
         let dialog = page.locator('.fi-modal-window:visible');
         await expect(dialog).toBeVisible();
         await dialog.getByRole('combobox', { name: /^Homeowner/ }).click();

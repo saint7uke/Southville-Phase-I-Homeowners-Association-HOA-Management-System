@@ -11,7 +11,7 @@ import useLandingAnimations from './landing/useLandingAnimations';
 import ProjectsSection from './landing/ProjectsSection';
 import { useLocale } from './LocaleContext';
 
-export default function LandingPage({ announcements = [], projects = [], branding = {}, contactSuccess = null, contactReference = null }) {
+export default function LandingPage({ announcements = [], projects = [], branding = {}, communityStatistics = {}, contactSuccess = null, contactReference = null }) {
     const pageRef = useRef(null);
     const { t } = useLocale();
 
@@ -23,7 +23,7 @@ export default function LandingPage({ announcements = [], projects = [], brandin
             <Navbar branding={branding} />
             <main id="main-content" tabIndex="-1">
                 <HeroSection />
-                <AboutSection />
+                <AboutSection statistics={communityStatistics} />
                 <ServicesSection />
                 <ParallaxSection />
                 <AnnouncementsSection announcements={announcements} />

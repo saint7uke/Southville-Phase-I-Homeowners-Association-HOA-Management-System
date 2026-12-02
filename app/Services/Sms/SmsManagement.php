@@ -31,6 +31,7 @@ final class SmsManagement
             $rules['sms_'.$key] = ['required', 'boolean'];
         }
         $rules += ['sms_due_days' => ['required', 'integer', 'between:0,31'], 'sms_overdue_days' => ['required', 'integer', 'between:0,365'], 'sms_daily_segments' => ['required', 'integer', 'between:1,10000']];
+        $rules['sms_billing_enabled'] = ['sometimes', 'boolean'];
         SystemSetting::current()->update(Validator::make($input, $rules)->validate());
     }
 

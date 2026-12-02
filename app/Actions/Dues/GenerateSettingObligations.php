@@ -52,12 +52,7 @@ final class GenerateSettingObligations
                     return 0;
                 }
                 $validCandidate = true;
-                $exists = DuesObligation::query()
-                    ->where('dues_setting_id', $setting->id)
-                    ->where('billing_year', $period->year)
-                    ->where('billing_month', $period->month)
-                    ->whereHas('homeowner', fn ($query) => PropertyIdentity::scope($query, $homeowner))
-                    ->exists();
+                $exists = $this->accounts->existingAssessment($current, $setting->id, $period) !== null;
                 if ($exists) {
                     return 0;
                 }

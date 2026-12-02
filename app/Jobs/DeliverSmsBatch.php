@@ -8,6 +8,7 @@ use App\Models\SmsBatch;
 use App\Models\SmsDelivery;
 use App\Models\SystemSetting;
 use App\Services\Sms\SmsBudget;
+use App\Services\Sms\SmsDeviceStatus;
 use App\Services\Sms\SmsEligibility;
 use App\Services\Sms\SmsGatewayException;
 use App\Services\Sms\TextBeeClient;
@@ -29,6 +30,13 @@ final class DeliverSmsBatch implements ShouldQueue
 
     public function handle(TextBeeClient $client, SmsEligibility $eligibility, SmsBudget $budget): void
     {
+        $candidate = SmsBatch::find($this->batchId);
+        if ($candidate?->type === 'billing' && $candidate->status === 'Queued' && ! $candidate->expires_at->isPast()
+            && $eligibility->enabled('billing') && ! app(SmsDeviceStatus::class)->check()['ready']) {
+            SmsBatch::whereKey($candidate->id)->where('status', 'Queued')->update(['next_attempt_at' => now()->addMinute(), 'failure_code' => 'billing_device_not_ready']);
+
+            return;
+        }
         $deliveries = DB::transaction(function () use ($eligibility, $budget) {
             $batch = SmsBatch::query()->lockForUpdate()->find($this->batchId);
             if (! $batch || $batch->status !== 'Queued' || $batch->next_attempt_at?->isFuture()) {

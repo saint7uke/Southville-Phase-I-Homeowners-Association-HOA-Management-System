@@ -21,6 +21,13 @@ class EditServiceRequest extends EditRecord
 
     protected static string $resource = ServiceRequestResource::class;
 
+    protected function getRedirectUrl(): ?string
+    {
+        return Filament::getCurrentPanel()?->getId() === 'admin'
+            ? ServiceRequestResource::getUrl('index')
+            : parent::getRedirectUrl();
+    }
+
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         $this->runValidatedDomainAction(fn () => app(UpdateServiceRequest::class)->handle($record, $data, app(AuthenticatedActor::class)->user()), 'data');

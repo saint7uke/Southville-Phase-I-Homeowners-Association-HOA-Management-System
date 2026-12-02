@@ -32,6 +32,8 @@ final class PrepareMonthlyAssessment
         $period = CarbonImmutable::create($validated['billing_year'], $validated['billing_month'], 1, 0, 0, 0, 'Asia/Manila');
 
         return DB::transaction(function () use ($validated, $period): DuesObligation {
+            // All assessment writers acquire schedule before property/resident locks.
+            $setting = DuesSetting::lockForUpdate()->findOrFail($validated['dues_setting_id']);
             $resident = Homeowner::findOrFail($validated['homeowner_id']);
             app(PropertyAddressAvailability::class)->lockProperty($resident->getAttributes());
             $resident = Homeowner::lockForUpdate()->findOrFail($resident->id);
@@ -40,12 +42,10 @@ final class PrepareMonthlyAssessment
             if ($liable === null || ! $accounts->eligiblePayers($liable, true)->whereKey($resident->id)->exists()) {
                 throw ValidationException::withMessages(['homeowner_id' => __('Select an active resident associated with a liable property account.')]);
             }
-            $setting = DuesSetting::lockForUpdate()->findOrFail($validated['dues_setting_id']);
             if ($setting->frequency !== 'Monthly') {
                 throw ValidationException::withMessages(['dues_setting_id' => __('Select a monthly dues schedule.')]);
             }
-            $existing = DuesObligation::where('dues_setting_id', $setting->id)->where('billing_year', $period->year)->where('billing_month', $period->month)
-                ->whereHas('homeowner', fn ($query) => PropertyIdentity::scope($query, $resident))->lockForUpdate()->first();
+            $existing = $accounts->existingAssessment($resident, $setting->id, $period);
             if ($existing) {
                 return $existing;
             }

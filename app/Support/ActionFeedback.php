@@ -198,7 +198,18 @@ final class ActionFeedback
     public static function fromNotification(Notification $notification): array
     {
         return ['id' => $notification->getId(), 'level' => $notification->getStatus() ?? 'info',
-            'title' => $notification->getTitle(), 'message' => $notification->getBody()];
+            'title' => $notification->getTitle(), 'message' => self::plainText($notification->getBody())];
+    }
+
+    private static function plainText(mixed $body): string
+    {
+        $text = (string) $body;
+        $text = preg_replace('~<(script|style)\b[^>]*>.*?</\1\s*>~is', '', $text) ?? '';
+        $text = preg_replace('~<br\s*/?>|</(?:p|div|li|ul|ol|h[1-6])\s*>~i', "\n", $text) ?? '';
+
+        // Decode after stripping markup; the alert still renders through text,
+        // never HTML. Entity-escaped user text must not become executable markup.
+        return trim(preg_replace('/\n[\t ]*\n+/u', "\n\n", html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
     }
 
     public static function flash(string $level, string $title, string $message): array

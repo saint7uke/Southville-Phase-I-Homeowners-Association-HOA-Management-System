@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\Announcement;
+use App\Models\Household;
 use App\Models\SystemSetting;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -16,6 +17,79 @@ use Tests\TestCase;
 final class LandingPageTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_empty_community_has_exact_zero_totals(): void
+    {
+        $this->get('/')->assertOk()->assertViewHas('communityStatistics', ['residents' => 0, 'households' => 0]);
+    }
+
+    public function test_public_counts_include_only_active_resident_accounts_and_count_households_once(): void
+    {
+        Notification::fake();
+        $this->seed(RolesAndPermissionsSeeder::class);
+        foreach (['Owner', 'Co-owner', 'Tenant'] as $type) {
+            $this->statisticsResident(['ownership_type' => $type]);
+        }
+        $this->get('/')->assertOk()->assertViewHas('communityStatistics', ['residents' => 3, 'households' => 1]);
+
+        foreach (['Inactive', 'Pending', 'Rejected'] as $status) {
+            $this->statisticsResident([], ['account_status' => $status]);
+        }
+        $archived = $this->statisticsResident();
+        $archived->delete();
+        $archivedProfile = $this->statisticsResident();
+        $archivedProfile->homeowner->delete();
+        foreach (['hoa_admin', 'hoa_staff'] as $role) {
+            $this->statisticsResident()->assignRole($role);
+        }
+        $withoutProfile = User::factory()->create(['account_status' => 'Active']);
+        $withoutProfile->assignRole('homeowner');
+        $delinquent = $this->statisticsResident(['status' => 'Delinquent']);
+
+        $this->get('/')->assertOk()
+            ->assertViewHas('communityStatistics', fn (array $counts): bool => array_keys($counts) === ['residents', 'households'] && $counts['residents'] === 4)
+            ->assertDontSee($delinquent->email)->assertDontSee($withoutProfile->email);
+    }
+
+    public function test_counts_refresh_after_account_status_and_household_archive_changes(): void
+    {
+        Notification::fake();
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $resident = $this->statisticsResident();
+        $household = Household::query()->sole();
+        $this->get('/')->assertViewHas('communityStatistics', ['residents' => 1, 'households' => 1]);
+        $resident->forceFill(['account_status' => 'Inactive'])->save();
+        $this->get('/')->assertViewHas('communityStatistics', ['residents' => 0, 'households' => 1]);
+        $resident->forceFill(['account_status' => 'Active'])->save();
+        $household->delete();
+        $this->get('/')->assertViewHas('communityStatistics', ['residents' => 1, 'households' => 0]);
+    }
+
+    public function test_landing_email_is_explicit_and_does_not_change_stored_settings(): void
+    {
+        $settings = SystemSetting::current();
+        $settings->update(['contact_email' => 'private-config@example.test']);
+        $before = $settings->fresh()->getAttributes();
+        foreach (['en', 'fil'] as $locale) {
+            $this->withSession(['locale' => $locale])->get('/')->assertOk()
+                ->assertViewHas('branding', fn (array $branding): bool => $branding['contactEmail'] === 'hoasouthville@gmail.com')
+                ->assertSee('hoasouthville@gmail.com')->assertDontSee('private-config@example.test');
+        }
+        $this->assertSame($before, $settings->fresh()->getAttributes());
+    }
+
+    private function statisticsResident(array $profile = [], array $account = []): User
+    {
+        $user = User::factory()->create(['account_status' => 'Active', ...$account]);
+        $user->assignRole('homeowner');
+        $user->homeowner()->create([
+            'phase' => 'Southville Phase I', 'phase_suffix' => 'A', 'block' => '1', 'lot' => '1',
+            'street' => 'Synthetic Statistics Street', 'ownership_type' => 'Co-owner',
+            'status' => 'Active', 'residency_date' => '2020-01-01', ...$profile,
+        ]);
+
+        return $user;
+    }
 
     public function test_landing_page_mounts_react_app_with_latest_published_announcement(): void
     {

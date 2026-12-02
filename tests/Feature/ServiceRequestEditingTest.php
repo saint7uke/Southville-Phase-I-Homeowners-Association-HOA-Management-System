@@ -120,6 +120,39 @@ final class ServiceRequestEditingTest extends TestCase
         $this->assertDatabaseCount('certificates', 0);
     }
 
+    public function test_admin_successful_update_redirects_to_list_with_accurate_feedback(): void
+    {
+        $record = $this->requestRecord();
+        $this->login($this->admin, 'admin');
+        Livewire::test(EditServiceRequest::class, ['record' => $record->id])
+            ->fillForm(['details' => 'Updated synthetic details.', 'admin_remarks' => 'Reviewed.'])
+            ->call('save')->assertHasNoFormErrors()->assertRedirect('/admin/service-requests')
+            ->assertNotified('Service Request Updated Successfully!');
+        $this->assertSame('Updated synthetic details.', $record->fresh()->details);
+        $this->assertSame('Pending', $record->fresh()->status);
+    }
+
+    public function test_admin_validation_failure_stays_on_form_without_success(): void
+    {
+        $record = $this->requestRecord();
+        $before = $record->fresh()->getAttributes();
+        $this->login($this->admin, 'admin');
+        Livewire::test(EditServiceRequest::class, ['record' => $record->id])
+            ->fillForm(['subject' => ''])->call('save')->assertHasFormErrors(['subject' => 'required'])
+            ->assertNoRedirect()->assertNotNotified();
+        $this->assertSame($before, $record->fresh()->getAttributes());
+    }
+
+    public function test_normal_staff_save_keeps_existing_edit_navigation(): void
+    {
+        $record = $this->requestRecord();
+        $this->login($this->staff, 'staff');
+        Livewire::test(EditServiceRequest::class, ['record' => $record->id])
+            ->fillForm(['admin_remarks' => 'Staff review.'])->call('save')
+            ->assertHasNoFormErrors()->assertNoRedirect()->assertNotified('Service Request Updated Successfully!');
+        $this->assertSame('Staff review.', $record->fresh()->admin_remarks);
+    }
+
     public function test_staff_and_admin_can_approve_from_the_table_and_receive_success_feedback(): void
     {
         foreach ([[$this->staff, 'staff'], [$this->admin, 'admin']] as [$actor, $panel]) {
@@ -164,7 +197,7 @@ final class ServiceRequestEditingTest extends TestCase
             $record = $this->requestRecord();
             $this->login($actor, $panel);
             Livewire::test(EditServiceRequest::class, ['record' => $record->id])
-                ->fillForm(['status' => 'Approved', 'admin_remarks' => 'Keep my unsaved remarks.'])->call('save', false)
+                ->fillForm(['status' => 'Approved', 'admin_remarks' => 'Keep my unsaved remarks.'])->call('save')->assertNoRedirect()
                 ->assertHasFormErrors(['status'])->assertSet('data.admin_remarks', 'Keep my unsaved remarks.')
                 ->assertSee('The selected status is invalid.');
             $this->assertSame('Pending', $record->fresh()->status);
@@ -186,7 +219,7 @@ final class ServiceRequestEditingTest extends TestCase
             }
         });
         Livewire::test(EditServiceRequest::class, ['record' => $record->id])
-            ->fillForm(['status' => 'Processing', 'admin_remarks' => 'Do not discard this.'])->call('save', false)
+            ->fillForm(['status' => 'Processing', 'admin_remarks' => 'Do not discard this.'])->call('save')->assertNoRedirect()
             ->assertHasFormErrors(['status'])->assertNotified('Please review the form')
             ->assertSee('A concurrent change requires a fresh workflow step.')
             ->assertSet('data.admin_remarks', 'Do not discard this.');

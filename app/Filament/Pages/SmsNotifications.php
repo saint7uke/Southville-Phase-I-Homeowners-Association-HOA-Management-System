@@ -8,9 +8,8 @@ use App\Filament\Concerns\MapsDomainValidation;
 use App\Models\SmsDelivery;
 use App\Models\SystemSetting;
 use App\Models\User;
-use App\Services\Sms\SmsGatewayException;
+use App\Services\Sms\SmsDeviceStatus;
 use App\Services\Sms\SmsManagement;
-use App\Services\Sms\TextBeeClient;
 use App\Support\AuthenticatedActor;
 use App\Support\PhilippineMobile;
 use App\Support\StatusColor;
@@ -28,6 +27,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Url;
 
 final class SmsNotifications extends Page implements HasTable
 {
@@ -48,6 +48,22 @@ final class SmsNotifications extends Page implements HasTable
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-chat-bubble-left-right';
 
     public ?array $deviceHealth = null;
+
+    #[Url(as: 'tab')]
+    public string $workspaceTab = 'history';
+
+    public function setWorkspaceTab(string $tab): void
+    {
+        abort_unless(self::canAccess() && in_array($tab, ['history', 'device'], true), 403);
+        $this->workspaceTab = $tab;
+    }
+
+    public function deviceStatus(): array
+    {
+        abort_unless(self::canAccess(), 403);
+
+        return app(SmsDeviceStatus::class)->stored();
+    }
 
     public static function canAccess(): bool
     {
@@ -90,13 +106,13 @@ final class SmsNotifications extends Page implements HasTable
                             }
                         });
                     }),
-                TextColumn::make('type')->label(__('Notification type'))->formatStateUsing(fn ($state) => self::typeLabels()[$state] ?? __($state)),
+                TextColumn::make('type')->label(__('Notification type'))->formatStateUsing(fn ($state) => $state === 'billing' ? __('Billing notice SMS') : (self::typeLabels()[$state] ?? __($state))),
                 TextColumn::make('preview')->label(__('Message preview'))->state(fn ($record): string => $record->type === 'otp' ? __('Verification code hidden') : ($record->body ?? __('Content expired')))->limit(120)->wrap(),
                 TextColumn::make('created_at')->label(__('Date and time'))->dateTime()->timezone('Asia/Manila'),
                 TextColumn::make('status')->badge()->color(fn ($state): string => StatusColor::filament($state))->formatStateUsing(fn ($state) => __($state)),
                 TextColumn::make('failure_code')->label(__('Failure category'))->placeholder('—')->wrap()->toggleable(isToggledHiddenByDefault: true),
             ])->filters([
-                SelectFilter::make('type')->label(__('Notification type'))->options(fn () => self::typeLabels()),
+                SelectFilter::make('type')->label(__('Notification type'))->options(fn () => ['billing' => __('Billing notice SMS'), ...self::typeLabels()]),
                 SelectFilter::make('status')->options(collect(['Queued', 'Accepted', 'Pending', 'Dispatched', 'Sent', 'Delivered', 'Failed', 'Uncertain', 'Unknown', 'Skipped', 'Expired', 'Received'])->mapWithKeys(fn ($value) => [$value => __($value)])->all()),
                 Filter::make('dates')->schema([DatePicker::make('from'), DatePicker::make('to')->afterOrEqual('from')])->query(fn ($query, $data) => $query
                     ->when($data['from'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '>=', $date))
@@ -107,6 +123,7 @@ final class SmsNotifications extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         $toggles = [];
+        $toggles[] = Toggle::make('sms_billing_enabled')->label(__('Billing notice SMS'))->helperText(__('Requires a separate Admin confirmation from a billing run.'))->required();
         foreach (['enabled' => 'Enable SMS notifications', 'approval_enabled' => 'Registration approval SMS', 'due_enabled' => 'Monthly dues SMS',
             'overdue_enabled' => 'Overdue reminder SMS', 'payment_enabled' => 'Payment confirmation SMS', 'complaint_enabled' => 'Complaint status SMS',
             'announcement_enabled' => 'Important announcement SMS', 'certificate_enabled' => 'Certificate ready for pickup SMS', 'incoming_enabled' => 'Enable incoming HOA SMS inbox'] as $key => $label) {
@@ -132,13 +149,9 @@ final class SmsNotifications extends Page implements HasTable
                 }),
             Action::make('deviceHealth')->label(__('Check SMS Device'))->action(function (): void {
                 app(SmsManagement::class)->authorize(app(AuthenticatedActor::class)->user());
-                try {
-                    $device = app(TextBeeClient::class)->device();
-                    $this->deviceHealth = array_intersect_key($device, array_flip(['enabled', 'lastHeartbeat', 'heartbeatIntervalMinutes', 'receiveSMSEnabled', 'smsSendDelaySeconds']));
-                    Notification::make()->info()->title(__('SMS Device Status Retrieved'))->send();
-                } catch (SmsGatewayException) {
-                    Notification::make()->danger()->title(__('SMS Device Status Could Not Be Retrieved'))->send();
-                }
+                $this->deviceHealth = app(SmsDeviceStatus::class)->check(true);
+                $this->workspaceTab = 'device';
+                Notification::make()->status($this->deviceHealth['ready'] ? 'info' : 'warning')->title(__($this->deviceHealth['state']))->send();
             }),
         ];
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\DuesObligation;
 use App\Models\Homeowner;
 use App\Support\PropertyIdentity;
 use Carbon\CarbonImmutable;
@@ -13,6 +14,18 @@ use Illuminate\Validation\ValidationException;
 
 final class PropertyDuesAccounts
 {
+    /** Match immutable billing identity even after an account moves or is archived. */
+    public function existingAssessment(Homeowner $resident, int $settingId, CarbonImmutable $period): ?DuesObligation
+    {
+        return DuesObligation::query()->where('dues_setting_id', $settingId)
+            ->where('billing_year', $period->year)->where('billing_month', $period->month)
+            ->where(fn (Builder $query) => $query
+                ->where('property_snapshot->property_key', PropertyIdentity::key($resident))
+                ->orWhere(fn (Builder $legacy) => $legacy->whereNull('property_snapshot->property_key')
+                    ->whereHas('homeowner', fn (Builder $owners) => PropertyIdentity::scope($owners, $resident))))
+            ->first();
+    }
+
     public const ASSESSMENT_REVIEW_MESSAGE = 'An unconfirmed legacy property has an assessment for this billing month. Ask the HOA to review it before confirming the phase or creating another assessment.';
 
     /** Preserve legacy assessments, including those belonging to archived accounts. */

@@ -134,6 +134,16 @@ final class ActionFeedbackTest extends TestCase
         $this->assertStringNotContainsString('title="<img', $html);
     }
 
+    public function test_formatted_notification_body_is_plain_text_with_safe_separators(): void
+    {
+        $data = ActionFeedback::fromNotification(Notification::make()->body('<p>One protected.</p><ul><li>Close schedule.</li><li>Keep history.</li></ul><script>alert(1)</script>'));
+        $this->assertSame("One protected.\nClose schedule.\nKeep history.", $data['message']);
+        $data = ActionFeedback::fromNotification(Notification::make()->body('&lt;img src=x onerror=alert(1)&gt;'));
+        $this->assertSame('<img src=x onerror=alert(1)>', $data['message']);
+        $data = ActionFeedback::fromNotification(Notification::make()->body("First\nSecond"));
+        $this->assertSame("First\nSecond", $data['message']);
+    }
+
     public function test_submit_confirmation_has_escaped_metadata_and_ordinary_actions_do_not(): void
     {
         $action = Action::make('save')->submit('save')->requiresConfirmation()->modalHeading('<b>Confirm access</b>');
